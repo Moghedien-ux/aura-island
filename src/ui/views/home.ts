@@ -41,8 +41,8 @@ export function renderHome(s: AppState): string {
         <div class="tile-head">Battery ${icon(b.charging ? 'battery-charging' : 'battery', 13)}</div>
         <div class="row spread">
           <div>
-            <div class="tile-big" data-live="battery-big">${level}%</div>
-            <div class="tile-sub">${b.charging ? 'Charging' : b.present ? 'On battery' : 'No battery'}</div>
+            <div class="tile-big" data-live="battery-big">${b.present ? `${level}%` : 'AC'}</div>
+            <div class="tile-sub" data-live="battery-sub">${b.charging ? 'Charging' : b.present ? (b.minutesLeft ? `${Math.floor(b.minutesLeft / 60)}h ${b.minutesLeft % 60}m left` : 'On battery') : 'Plugged in'}</div>
           </div>
           <div class="battery-ring">
             <svg width="42" height="42" viewBox="0 0 42 42">
@@ -50,7 +50,7 @@ export function renderHome(s: AppState): string {
               <circle data-live="battery-ring" cx="21" cy="21" r="18" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"
                 stroke-dasharray="${RING.toFixed(1)}" stroke-dashoffset="${(RING * (1 - level / 100)).toFixed(1)}"/>
             </svg>
-            <div class="pct" data-live="battery-ring-text">${level}</div>
+            <div class="pct" data-live="battery-ring-text">${b.present ? level : 'AC'}</div>
           </div>
         </div>
       </div>

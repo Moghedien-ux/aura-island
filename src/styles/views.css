@@ -147,6 +147,33 @@ input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.25); }
 .lyrics { text-align: center; padding: 4px 10px 2px; min-height: 46px; display: flex; flex-direction: column; gap: 3px; justify-content: center; mask-image: linear-gradient(180deg, transparent, #000 25%, #000 75%, transparent); }
 .lyrics .line { font-size: 12.5px; font-weight: 600; letter-spacing: -0.01em; color: #fff; transition: all 0.4s; }
 .lyrics .next { font-size: 10.5px; color: var(--text-3); }
+.lyrics-sheet {
+  position: relative;
+  height: 84px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 6px;
+  mask-image: linear-gradient(180deg, transparent, #000 16%, #000 84%, transparent);
+}
+.lyric-row { flex: none; font-size: 11.5px; line-height: 17px; text-align: center; color: var(--text-3); transition: color 0.35s; }
+.lyric-row.active { color: #fff; font-weight: 650; }
+.notes-area {
+  flex: 1;
+  min-height: 210px;
+  width: 100%;
+  resize: none;
+  border: 0;
+  outline: none;
+  background: rgba(0, 0, 0, 0.25);
+  border-radius: 14px;
+  padding: 11px;
+  font: 11px/1.5 var(--mono);
+  color: var(--text);
+}
+.search { flex: 1; height: 28px; border-radius: 9px; border: 0; outline: none; background: rgba(255,255,255,.06); padding: 0 10px; font-size: 10.5px; color: var(--text); }
+.icon-btn.pinned { color: var(--accent); }
 .volume-row { display: flex; align-items: center; gap: 8px; padding: 0 8px; color: var(--text-2); }
 .volume-row input { flex: 1; }
 .effect-chips { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; }

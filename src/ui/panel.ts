@@ -38,6 +38,7 @@ export function renderPanel(s: AppState): string {
       return n ? `<span class="dock-badge">${n > 9 ? '9+' : n}</span>` : '';
     }
     if (id === 'tools' && activeDownloads(s)) return `<span class="dock-badge">${activeDownloads(s)}</span>`;
+    if (id === 'settings' && s.update?.available) return `<span class="dock-badge">↑</span>`;
     return '';
   };
 

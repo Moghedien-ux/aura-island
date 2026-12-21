@@ -274,6 +274,11 @@ pub fn battery() -> Result<BatteryState, String> {
         let present = st.BatteryFlag != 128 && st.BatteryFlag != 255 && st.BatteryLifePercent != 255;
         let level = if present { st.BatteryLifePercent as f32 } else { 100.0 };
         let charging = present && (st.ACLineStatus == 1 || (st.BatteryFlag & 8) != 0);
-        Ok(BatteryState { present, level, charging })
+        let minutes_left = if present && !charging && st.BatteryLifeTime != u32::MAX && st.BatteryLifeTime > 0 {
+            Some(st.BatteryLifeTime / 60)
+        } else {
+            None
+        };
+        Ok(BatteryState { present, level, charging, minutes_left })
     }
 }

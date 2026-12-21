@@ -5,7 +5,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';import type {
   AgentEvent, ClipboardItem, Config, DownloadItem, LyricsState, MediaState,
-  PhoneStatus, ShelfItem, SystemState, WeatherState,
+  PhoneStatus, ShelfItem, SystemState, UpdateInfo, WeatherState,
 } from './types';
 import { DEFAULT_CONFIG } from './types';
 
@@ -41,10 +41,12 @@ const demo: {
     diskUsed: 412 * 1024 ** 3,
     diskTotal: 1024 * 1024 ** 3,
     uptime: 8 * 3600,
-    battery: { present: true, level: 82, charging: false },
+    battery: { present: true, level: 82, charging: false, minutesLeft: 194 },
     volume: { level: 46, muted: false },
     netDown: 1.4 * 1024 ** 2,
     netUp: 220 * 1024,
+    host: 'aura-demo',
+    os: 'Windows 11',
   },
   weather: { temperature: 21, code: 1, label: 'Mostly clear', city: 'Local', high: 24, low: 14 },
   clipboard: [
@@ -267,6 +269,39 @@ export async function openPath(path: string): Promise<void> {
   } catch (e) {
     console.warn('openPath', e);
   }
+}
+
+// ---------------------------------------------------------------- notes
+export async function notesRead(): Promise<string> {
+  if (isTauri) return invoke<string>('notes_read');
+  return localStorage.getItem('aura.notes') || '';
+}
+
+export async function notesWrite(text: string): Promise<void> {
+  if (isTauri) { await invoke('notes_write', { text }); return; }
+  localStorage.setItem('aura.notes', text);
+}
+
+// ---------------------------------------------------------------- updates
+export async function checkUpdate(): Promise<UpdateInfo> {
+  if (isTauri) return invoke<UpdateInfo>('check_update');
+  return { current: '1.1.0', latest: '1.1.0', url: 'https://github.com/Moghedien-ux/aura-island', available: false };
+}
+
+export async function openUrl(url: string): Promise<void> {
+  if (!isTauri) { window.open(url, '_blank'); return; }
+  try {
+    const mod = await import('@tauri-apps/plugin-opener');
+    await mod.openUrl(url);
+  } catch (e) {
+    console.warn('openUrl', e);
+  }
+}
+
+export async function pinClipboard(id: number): Promise<void> {
+  if (isTauri) { await invoke('clipboard_pin', { id }); return; }
+  const item = demo.clipboard.find(c => c.id === id);
+  if (item) item.pinned = !item.pinned;
 }
 
 // ---------------------------------------------------------------- events

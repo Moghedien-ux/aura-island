@@ -59,6 +59,8 @@ fn get_system(shared: State<'_, Arc<Shared>>) -> SystemState {
         volume,
         net_down: st.net_down,
         net_up: st.net_up,
+        host: st.host,
+        os: st.os,
     }
 }
 
@@ -210,6 +212,71 @@ async fn screenshot() -> Result<String, String> {
     }
 }
 
+// ============================================================ notes
+#[tauri::command]
+fn notes_read(shared: State<'_, Arc<Shared>>) -> String {
+    std::fs::read_to_string(shared.data_dir.join("notes.md")).unwrap_or_default()
+}
+
+#[tauri::command]
+fn notes_write(shared: State<'_, Arc<Shared>>, text: String) -> Result<(), String> {
+    std::fs::create_dir_all(&shared.data_dir).map_err(|e| e.to_string())?;
+    std::fs::write(shared.data_dir.join("notes.md"), text).map_err(|e| e.to_string())
+}
+
+// ============================================================ clipboard pin
+#[tauri::command]
+fn clipboard_pin(shared: State<'_, Arc<Shared>>, id: u64) {
+    let mut list = shared.clipboard.lock().unwrap();
+    if let Some(item) = list.iter_mut().find(|i| i.id == id) {
+        item.pinned = !item.pinned;
+    }
+}
+
+// ============================================================ updates
+fn version_parts(v: &str) -> Vec<u32> {
+    v.trim_start_matches('v')
+        .split('.')
+        .map(|p| p.chars().take_while(|c| c.is_ascii_digit()).collect::<String>().parse().unwrap_or(0))
+        .collect()
+}
+
+fn version_gt(a: &str, b: &str) -> bool {
+    let (pa, pb) = (version_parts(a), version_parts(b));
+    for i in 0..pa.len().max(pb.len()) {
+        let x = pa.get(i).copied().unwrap_or(0);
+        let y = pb.get(i).copied().unwrap_or(0);
+        if x != y {
+            return x > y;
+        }
+    }
+    false
+}
+
+#[tauri::command]
+async fn check_update() -> Result<UpdateInfo, String> {
+    let work = || -> Result<UpdateInfo, String> {
+        let raw = ureq::get("https://api.github.com/repos/Moghedien-ux/aura-island/releases/latest")
+            .set("User-Agent", "AuraIsland")
+            .set("Accept", "application/vnd.github+json")
+            .timeout(std::time::Duration::from_secs(8))
+            .call()
+            .map_err(|e| e.to_string())?
+            .into_string()
+            .map_err(|e| e.to_string())?;
+        let v: serde_json::Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
+        let tag = v["tag_name"].as_str().unwrap_or("").to_string();
+        let url = v["html_url"].as_str().unwrap_or("https://github.com/Moghedien-ux/aura-island").to_string();
+        let current = env!("CARGO_PKG_VERSION").to_string();
+        let available = version_gt(&tag, &current);
+        Ok(UpdateInfo { current, latest: tag.trim_start_matches('v').to_string(), url, available })
+    };
+    match tauri::async_runtime::spawn_blocking(work).await {
+        Ok(r) => r,
+        Err(e) => Err(e.to_string()),
+    }
+}
+
 // ============================================================ setup helpers
 fn place_at_top(win: &tauri::WebviewWindow) {
     if let Ok(Some(m)) = win.current_monitor() {
@@ -355,7 +422,11 @@ pub fn run() {
             agent_events,
             agent_dismiss,
             set_ring_light,
-            screenshot
+            screenshot,
+            notes_read,
+            notes_write,
+            clipboard_pin,
+            check_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

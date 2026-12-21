@@ -40,16 +40,17 @@ A ready-made Windows installer is built to `release/` (and belongs on the GitHub
 - **Every monitor**: one island per display (resting pill on secondary displays; Pro in the original).
 - Tray icon, global hotkeys (`Ctrl+Alt+N` toggle, `Ctrl+Alt+H` cloak), start-with-system.
 - Keyboard: `1`–`6` switch tabs, `Esc` closes, arrow-friendly focus states.
+- **Quick extras**: clipboard search and pinning, a persisted Quick Notes scratchpad, quiet mode, battery time remaining, and a built-in update checker against GitHub releases.
 
 ### Panel tabs
 | Tab | What it does |
 | --- | --- |
 | **Home** | Greeting, media hero, battery ring, weather, focus timer, agent count, quick actions |
-| **Music** | Cover art, lyrics, seek, transport controls, volume, effect picker |
-| **Tray** | Agent/AI events, download activity, recent clipboard |
-| **Tools** | Timer, stopwatch, teleprompter, clipboard history, drop shelf, phone link, cloak, ring light, screenshot |
-| **Stats** | Live CPU graph, memory, storage, battery, network, volume, uptime |
-| **More** | Material, effects, accent, behaviour switches, Pro-tool toggles, weather city |
+| **Music** | Cover art, full auto-scrolling lyrics sheet, seek, transport controls, volume, effect picker |
+| **Tray** | Agent/AI events, download activity, recent clipboard, quiet mode |
+| **Tools** | Timer, stopwatch, teleprompter, clipboard history (search + pin), quick notes, drop shelf, phone link, cloak, ring light, screenshot |
+| **Stats** | Live CPU graph, memory, storage, battery, network, volume, uptime, device info |
+| **More** | Material, effects, accent, behaviour switches, tool toggles, weather city, update check |
 
 ### Premium looks (the Pro effect set)
 Aurora · Waves · Synthwave · Fireflies · Holographic · Topographic · Night Sky · Ambient · Visualizer · **Midnight Liquid** · **Liquid Titanium** · **Supernova Horizon** · **Cyber Matrix 3D** · **Celestial Orrery** · **Prism Core**
@@ -125,7 +126,20 @@ Open **Tools → Phone Link → Start**. Scan the QR with a phone on the same Wi
 ---
 
 ## Privacy
-No telemetry. Network is used only for weather (Open-Meteo), lyrics (LRCLIB), optional IP geolocation when no city is set, and the Phone Link page you start yourself.
+No telemetry. Network is used only for weather (Open-Meteo), lyrics (LRCLIB), optional IP geolocation when no city is set, the update check (GitHub API), and the Phone Link page you start yourself.
+
+## Changelog
+
+### 1.1.0
+- Fixed the island being off-centre: layout is now synchronous and never depends on throttled animation frames, and the panel always fills the window.
+- The effect picker now draws a real frame of each effect instead of an approximate CSS swatch.
+- Cover art now appears in the closed pill and hero (the data URL was breaking its style attribute).
+- Lyrics: search fallback when the exact LRCLIB match fails, paced plain lyrics, and a full auto-scrolling lyrics sheet.
+- Progress: timeline extrapolation for players that only publish snapshots, plus an indeterminate line when no duration is available.
+- New: clipboard search and pinning, Quick Notes, quiet mode, battery time remaining, device info, and an update checker.
+
+### 1.0.0
+- First release: the island, panel with six tabs, 15 effects, media, lyrics, drop shelf, phone link, agent bridge, ring light, cloak, teleprompter, stats and a Windows installer.
 
 ## License
 MIT. Not affiliated with Smart Notch or its author.

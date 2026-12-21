@@ -30,11 +30,12 @@ pub struct BatteryState {
     pub present: bool,
     pub level: f32,
     pub charging: bool,
+    pub minutes_left: Option<u32>,
 }
 
 impl Default for BatteryState {
     fn default() -> Self {
-        Self { present: false, level: 100.0, charging: false }
+        Self { present: false, level: 100.0, charging: false, minutes_left: None }
     }
 }
 
@@ -64,6 +65,8 @@ pub struct SystemState {
     pub volume: VolumeState,
     pub net_down: u64,
     pub net_up: u64,
+    pub host: String,
+    pub os: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -76,6 +79,17 @@ pub struct StatsInner {
     pub uptime: u64,
     pub net_down: u64,
     pub net_up: u64,
+    pub host: String,
+    pub os: String,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateInfo {
+    pub current: String,
+    pub latest: String,
+    pub url: String,
+    pub available: bool,
 }
 
 // ------------------------------------------------------------ lists

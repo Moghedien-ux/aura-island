@@ -118,5 +118,20 @@ pub fn battery() -> Result<BatteryState, String> {
         .and_then(|s| s.parse::<f32>().ok())
         .unwrap_or(100.0);
     let charging = text.contains("charging") || text.contains("AC Power");
-    Ok(BatteryState { present, level, charging })
+    let minutes_left = if present && !charging {
+        text.split(';').find_map(|part| {
+            let p = part.trim();
+            if !p.contains("remaining") {
+                return None;
+            }
+            let hm = p.split_whitespace().next()?;
+            let mut it = hm.split(':');
+            let h: u32 = it.next()?.parse().ok()?;
+            let m: u32 = it.next()?.parse().ok()?;
+            Some(h * 60 + m)
+        })
+    } else {
+        None
+    };
+    Ok(BatteryState { present, level, charging, minutes_left })
 }

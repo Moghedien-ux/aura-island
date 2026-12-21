@@ -49,7 +49,12 @@ export function renderTray(s: AppState): string {
     : '';
 
   return `<div class="view tray-view stagger">
-    <div class="section-label">Activity <button class="badge" data-action="clear-agents" style="border:0;background:rgba(255,255,255,.06)">clear</button></div>
+    <div class="section-label">Activity
+      <span class="row" style="gap:4px">
+        <button class="chip ${s.config.quiet ? 'active' : ''}" data-action="toggle" data-arg="quiet" title="Silence toasts and sounds">${icon('bell', 9)} Quiet</button>
+        <button class="chip" data-action="clear-agents">Clear</button>
+      </span>
+    </div>
     ${feedHtml}
     ${downloads}
     ${clips}

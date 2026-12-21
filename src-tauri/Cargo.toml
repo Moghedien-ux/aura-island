@@ -1,6 +1,6 @@
 [package]
 name = "aura-island"
-version = "1.0.0"
+version = "1.1.0"
 description = "Aura Island – a Dynamic Island for every OS"
 authors = ["Aura Island"]
 edition = "2021"

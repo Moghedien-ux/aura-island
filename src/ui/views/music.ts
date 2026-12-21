@@ -1,12 +1,11 @@
 import { duration, escapeHtml } from '../../lib/util';
 import { EFFECTS } from '../effects';
 import { icon } from '../icons';
-import { artStyle, currentLyric } from '../state';
+import { artStyle } from '../state';
 import type { AppState } from '../state';
 
 export function renderMusic(s: AppState): string {
   const m = s.media;
-  const lyric = currentLyric(s);
   const pct = m.duration > 0 ? Math.min(100, (m.position / m.duration) * 100) : 0;
 
   return `<div class="view music-view stagger">
@@ -30,9 +29,10 @@ export function renderMusic(s: AppState): string {
       <button class="play" data-action="media-toggle" aria-label="Play or pause">${icon(m.playing ? 'pause' : 'play', 20)}</button>
       <button data-action="media-next" aria-label="Next">${icon('skip-forward', 18)}</button>
     </div>
-    <div class="lyrics">
-      <div class="line ellipsis" data-live="lyric-line">${escapeHtml(lyric.current || (s.lyrics ? (s.lyrics.lines.length ? '· · ·' : 'No lyrics for this track') : 'Lyrics appear here'))}</div>
-      <div class="next ellipsis" data-live="lyric-next">${escapeHtml(lyric.next)}</div>
+    <div class="lyrics-sheet" data-live="lyrics-sheet">
+      ${s.lyrics?.lines.length
+        ? s.lyrics.lines.map(l => `<div class="lyric-row">${escapeHtml(l.text || '·')}</div>`).join('')
+        : `<div class="lyric-row dim">${s.lyrics ? 'No lyrics for this track' : 'Lyrics appear here'}</div>`}
     </div>
     <div class="volume-row">
       <button data-action="mute" aria-label="Mute">${icon(s.system.volume.muted || s.system.volume.level === 0 ? 'volume-x' : 'volume', 14)}</button>

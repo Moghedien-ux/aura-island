@@ -48,6 +48,7 @@ export function renderSettings(s: AppState): string {
       ${row('monitor', 'Every monitor', 'Place an island on each display.', toggle('multiMonitor', c.multiMonitor))}
       ${row('grip', 'Always on top', 'Keep the island above other windows.', toggle('alwaysOnTop', c.alwaysOnTop))}
       ${row('power', 'Start with the system', 'Launch Aura Island when you sign in.', toggle('autostart', c.autostart))}
+      ${row('bell', 'Quiet mode', 'Silence island toasts and sounds while agents work.', toggle('quiet', c.quiet))}
     </div>
 
     <div class="section-label">Tools</div>
@@ -70,9 +71,20 @@ export function renderSettings(s: AppState): string {
       </div>
     </div>
 
+    <div class="section-label">Updates</div>
+    <div class="set-group">
+      <div class="set-row">
+        <span class="ico">${icon('refresh', 13)}</span>
+        <span class="txt"><span class="name">Aura Island v${s.update?.current || '1.1.0'}</span><span class="desc" style="display:block">${s.update?.available ? `v${s.update.latest} is available on GitHub` : 'You are up to date'}</span></span>
+        ${s.update?.available
+          ? `<button class="btn small accent" data-action="open-update">Get v${s.update.latest}</button>`
+          : `<button class="btn small" data-action="check-update">Check</button>`}
+      </div>
+    </div>
+
     <div class="about">
       <div class="logo">Aura <span>Island</span></div>
-      <div>v1.0 · Tauri 2 + Rust · every OS</div>
+      <div>v1.1.0 · Tauri 2 + Rust · every OS</div>
       <div>Every feature from the original app is included here, free.</div>
     </div>
   </div>`;

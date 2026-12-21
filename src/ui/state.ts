@@ -1,6 +1,6 @@
 import type {
   AgentEvent, ClipboardItem, Config, DownloadItem, LyricsState, MediaState,
-  PhoneStatus, ShelfItem, SystemState, WeatherState,
+  PhoneStatus, ShelfItem, SystemState, UpdateInfo, WeatherState,
 } from '../lib/types';
 import { clock, gradientFor } from '../lib/util';
 
@@ -35,6 +35,8 @@ export interface AppState {
   lyricIndex: number;
   shot: string;
   toast: { text: string; icon: string; until: number } | null;
+  update: UpdateInfo | null;
+  notes: string;
 }
 
 export function greeting(d = new Date()): string {

@@ -111,8 +111,17 @@ pub fn battery() -> Result<BatteryState, String> {
             let level = cap.trim().parse::<f32>().unwrap_or(100.0);
             let status = std::fs::read_to_string(format!("{base}/status")).unwrap_or_default();
             let charging = status.trim().eq_ignore_ascii_case("charging") || status.trim().eq_ignore_ascii_case("full");
-            return Ok(BatteryState { present: true, level, charging });
+            let read = |f: &str| std::fs::read_to_string(format!("{base}/{f}")).ok().and_then(|s| s.trim().parse::<f64>().ok());
+            let mut minutes_left = None;
+            if !charging {
+                if let (Some(e), Some(p)) = (read("energy_now"), read("power_now")) {
+                    if p > 0.0 { minutes_left = Some((e / p * 60.0) as u32); }
+                } else if let (Some(e), Some(p)) = (read("charge_now"), read("current_now")) {
+                    if p > 0.0 { minutes_left = Some((e / p * 60.0) as u32); }
+                }
+            }
+            return Ok(BatteryState { present: true, level, charging, minutes_left });
         }
     }
-    Ok(BatteryState { present: false, level: 100.0, charging: true })
+    Ok(BatteryState { present: false, level: 100.0, charging: true, minutes_left: None })
 }

@@ -1,9 +1,10 @@
 import './styles/island.css';
 import './styles/views.css';
 import {
-  addShelf, applyAlwaysOnTop, clearClipboard, copyClipboard, dismissAgent, getLyrics, getMedia,
+  addShelf, applyAlwaysOnTop, checkUpdate, clearClipboard, copyClipboard, dismissAgent, getLyrics, getMedia,
   getSystem, getWeather, isTauri, listAgentEvents, listClipboard, listDownloads, listShelf,
-  loadConfig, mediaAction, onBackendEvent, openPath, openShelf, phoneStart, phoneStatus, phoneStop,
+  loadConfig, mediaAction, notesRead, notesWrite, onBackendEvent, openPath, openUrl, openShelf,
+  phoneStart, phoneStatus, phoneStop, pinClipboard,
   removeClipboard, removeShelf, resizeIsland, saveConfig, setAutostart, setRingLight, setVolume,
   takeScreenshot, toggleMute,
 } from './lib/bridge';
@@ -13,7 +14,7 @@ import { renderClosed as closedHtml } from './ui/closed';
 import { TABS, renderPanel } from './ui/panel';
 import { mountEffect, paintEffectPreview, type EffectHandle } from './ui/effects';
 import type { AppState } from './ui/state';
-import { currentLyric, effectiveAccent } from './ui/state';
+import { effectiveAccent } from './ui/state';
 import { duration } from './lib/util';
 
 const islandEl = document.getElementById('island') as HTMLElement;
@@ -28,8 +29,8 @@ const EMPTY_MEDIA: MediaState = {
 };
 const EMPTY_SYSTEM: SystemState = {
   cpu: 0, memoryUsed: 0, memoryTotal: 0, diskUsed: 0, diskTotal: 0, uptime: 0,
-  battery: { present: false, level: 100, charging: false },
-  volume: { level: 50, muted: false }, netDown: 0, netUp: 0,
+  battery: { present: false, level: 100, charging: false, minutesLeft: null },
+  volume: { level: 50, muted: false }, netDown: 0, netUp: 0, host: '', os: '',
 };
 
 const state: AppState = {
@@ -55,6 +56,8 @@ const state: AppState = {
   lyricIndex: 0,
   shot: '',
   toast: null,
+  update: null,
+  notes: '',
 };
 
 // ============================================================ rendering
@@ -74,6 +77,9 @@ function renderClosed(force = false): void {
   if (!force && key === closedKey) return;
   closedKey = key;
   closedEl.innerHTML = closedHtml(s);
+  // The pill's natural width changes with media, weather and battery, so the
+  // window must follow it – otherwise the background clips the content.
+  if (!state.open) applyLayout();
 }
 
 function panelSignature(): string {
@@ -84,7 +90,7 @@ function panelSignature(): string {
     s.downloads.map(d => d.name + d.active), s.agents.map(a => `${a.id}${a.status}`),
     s.notifications.length, s.phone.running, s.phone.qr, s.lyrics?.lines.length,
     s.cloaked, s.timer.total, s.stopwatch.running, s.teleprompter.running,
-    s.teleprompter.mirror, s.shot,
+    s.teleprompter.mirror, s.shot, s.update?.available,
   ]);
 }
 
@@ -124,20 +130,21 @@ function syncIslandData(): void {
 }
 
 // ============================================================ layout
-let layoutRaf = 0;
+let lastW = 0;
+let lastH = 0;
 function applyLayout(): void {
-  cancelAnimationFrame(layoutRaf);
-  layoutRaf = requestAnimationFrame(() => {
-    const pill = closedEl.querySelector('.pill') as HTMLElement | null;
-    const measured = pill ? Math.ceil(pill.getBoundingClientRect().width) : 380;
-    let w = Math.max(228, Math.min(420, measured));
-    if (state.config.edgeLine && !state.open && !state.peek) w = 380;
-    if (state.open) w = 404;
-    const h = state.open ? 560 : state.peek ? 76 : state.config.edgeLine ? 7 : 34;
-    islandEl.style.width = `${w}px`;
-    islandEl.style.height = `${h}px`;
-    void resizeIsland(w + 20, h + 10);
-  });
+  const pill = closedEl.querySelector('.pill') as HTMLElement | null;
+  const measured = pill ? Math.ceil(pill.getBoundingClientRect().width) : 380;
+  let w = Math.max(228, Math.min(420, measured));
+  if (state.config.edgeLine && !state.open && !state.peek) w = 380;
+  if (state.open) w = 404;
+  const h = state.open ? 560 : state.peek ? 76 : state.config.edgeLine ? 7 : 34;
+  if (w === lastW && h === lastH) return;
+  lastW = w;
+  lastH = h;
+  islandEl.style.width = `${w}px`;
+  islandEl.style.height = `${h}px`;
+  void resizeIsland(w + 20, h + 10);
 }
 
 function openIsland(): void {
@@ -177,8 +184,13 @@ function updateLive(): void {
   setText('clock', now.toTimeString().slice(0, 5));
   setText('clock-chip', now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }));
   setText('battery-text', `${Math.round(sy.battery.level)}%`);
-  setText('battery-big', `${Math.round(sy.battery.level)}%`);
-  setText('battery-ring-text', `${Math.round(sy.battery.level)}`);
+  setText('battery-big', sy.battery.present ? `${Math.round(sy.battery.level)}%` : 'AC');
+  setText('battery-sub', sy.battery.charging
+    ? 'Charging'
+    : sy.battery.present
+      ? (sy.battery.minutesLeft ? `${Math.floor(sy.battery.minutesLeft / 60)}h ${sy.battery.minutesLeft % 60}m left` : 'On battery')
+      : 'Plugged in');
+  setText('battery-ring-text', sy.battery.present ? `${Math.round(sy.battery.level)}` : 'AC');
   setText('battery-mini', sy.battery.present ? `${Math.round(sy.battery.level)}%` : 'AC');
   const ring = document.querySelector<SVGCircleElement>('[data-live="battery-ring"]');
   if (ring) {
@@ -218,10 +230,17 @@ function updateLive(): void {
     setStyle('pill-progress', 'width', `${Math.min(100, (state.media.position / state.media.duration) * 100).toFixed(1)}%`);
   }
   setText('position', duration(state.media.position));
-  if (state.lyrics) {
-    const lyric = currentLyric(state);
-    setText('lyric-line', lyric.current || '· · ·');
-    setText('lyric-next', lyric.next);
+  const sheet = document.querySelector<HTMLElement>('[data-live="lyrics-sheet"]');
+  if (sheet && state.lyrics?.lines.length) {
+    const rows = sheet.querySelectorAll<HTMLElement>('.lyric-row');
+    let idx = 0;
+    state.lyrics.lines.forEach((l, i) => { if (l.time <= state.media.position) idx = i; });
+    rows.forEach((r, i) => r.classList.toggle('active', i === idx));
+    if (idx !== state.lyricIndex) {
+      state.lyricIndex = idx;
+      const row = rows[idx];
+      if (row) sheet.scrollTo({ top: row.offsetTop - sheet.clientHeight / 2 + row.offsetHeight / 2, behavior: 'smooth' });
+    }
   }
   const vol = document.querySelector<HTMLInputElement>('[data-live="volume"]');
   if (vol && document.activeElement !== vol) {
@@ -263,6 +282,7 @@ async function refreshMedia(): Promise<void> {
     state.media = await getMedia();
   } catch { return; }
   if (mediaKey(state.media) !== before) {
+    state.lyricIndex = -1;
     syncIslandData();
     renderClosed(true);
     void refreshLyrics();
@@ -352,6 +372,7 @@ function drawSpark(canvas: HTMLCanvasElement, data: number[]): void {
 
 // ============================================================ actions
 let saveTimer: number | undefined;
+let noteTimer: number | undefined;
 function persist(): void {
   clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => { void saveConfig(state.config); }, 250);
@@ -377,12 +398,14 @@ function beep(): void {
 function notify(title: string, body: string, status: 'done' | 'working' | 'approval' | 'error' = 'done', agent = 'Island'): void {
   state.notifications.unshift({ id: Date.now(), agent, title, body, status, at: Date.now() });
   state.notifications = state.notifications.slice(0, 20);
-  state.toast = {
-    text: `${agent} · ${title}`,
-    icon: status === 'working' ? 'activity' : status === 'approval' ? 'hand' : status === 'error' ? 'alert-circle' : 'check-circle',
-    until: Date.now() + 5000,
-  };
-  if (status !== 'working') beep();
+  if (!state.config.quiet) {
+    state.toast = {
+      text: `${agent} · ${title}`,
+      icon: status === 'working' ? 'activity' : status === 'approval' ? 'hand' : status === 'error' ? 'alert-circle' : 'check-circle',
+      until: Date.now() + 5000,
+    };
+    if (status !== 'working') beep();
+  }
   renderClosed(true);
   renderPanelView();
 }
@@ -475,6 +498,28 @@ async function handleAction(action: string, arg: string | undefined, el: HTMLEle
       await removeClipboard(Number(arg));
       await refreshLists();
       renderPanelView(true);
+      return;
+    case 'pin-clip':
+      await pinClipboard(Number(arg));
+      await refreshLists();
+      renderPanelView(true);
+      return;
+    case 'note-clear':
+      state.notes = '';
+      await notesWrite('');
+      renderPanelView(true);
+      return;
+    case 'check-update':
+      try {
+        state.update = await checkUpdate();
+        notify('Updates', state.update.available ? `v${state.update.latest} is available` : 'You are up to date', 'done', 'Aura');
+      } catch {
+        notify('Updates', 'Could not reach GitHub right now.', 'error', 'Aura');
+      }
+      renderPanelView(true);
+      return;
+    case 'open-update':
+      if (state.update?.url) await openUrl(state.update.url);
       return;
     case 'clear-clips':
       await clearClipboard();
@@ -619,6 +664,21 @@ function wire(): void {
       el.style.setProperty('--v', `${((Number(el.value) - 20) / 120) * 100}%`);
     } else if (el.dataset.action === 'tp-text') {
       state.teleprompter.text = (el as HTMLTextAreaElement).value;
+    } else if (el.dataset.action === 'note-text') {
+      state.notes = (el as HTMLTextAreaElement).value;
+      const status = document.querySelector('[data-live="notes-status"]');
+      if (status) status.textContent = 'Saving…';
+      clearTimeout(noteTimer);
+      noteTimer = window.setTimeout(async () => {
+        await notesWrite(state.notes);
+        const st = document.querySelector('[data-live="notes-status"]');
+        if (st) st.textContent = 'Saved just now';
+      }, 500);
+    } else if (el.dataset.action === 'clip-search') {
+      const q = (el as HTMLInputElement).value.toLowerCase();
+      document.querySelectorAll<HTMLElement>('.clip[data-clip]').forEach(c => {
+        c.style.display = !q || (c.textContent || '').toLowerCase().includes(q) ? '' : 'none';
+      });
     }
   });
 
@@ -718,6 +778,7 @@ async function start(): Promise<void> {
   if (isSecondary) return;
 
   await refreshLists();
+  state.notes = await notesRead().catch(() => '');
   if (state.config.weatherCity || isTauri) void refreshWeather();
   else {
     state.weather = { temperature: 21, code: 1, label: 'Mostly clear', city: 'Local', high: 24, low: 14 };
@@ -733,6 +794,13 @@ async function start(): Promise<void> {
     await saveConfig(state.config);
     if (state.config.ringLight) void setRingLight(true);
     if (state.config.autostart) void setAutostart(true);
+    checkUpdate()
+      .then(u => {
+        state.update = u;
+        if (u.available) notify('Update available', `v${u.latest} is out – you are on v${u.current}`, 'done', 'Aura');
+        renderPanelView();
+      })
+      .catch(() => undefined);
     await onBackendEvent('hotkey', payload => {
       if (payload === 'toggle') { state.open ? collapse() : openIsland(); }
       if (payload === 'cloak') {

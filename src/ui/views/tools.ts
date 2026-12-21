@@ -8,6 +8,7 @@ const TOOLS = [
   { id: 'stopwatch', name: 'Stopwatch', desc: 'Count up', ico: 'stopwatch' },
   { id: 'teleprompter', name: 'Teleprompter', desc: 'Scripted scroll', ico: 'wand' },
   { id: 'clipboard', name: 'Clipboard', desc: 'History & re-copy', ico: 'clipboard' },
+  { id: 'notes', name: 'Quick Notes', desc: 'Scratchpad', ico: 'file' },
   { id: 'shelf', name: 'Drop Shelf', desc: 'Park files here', ico: 'folder' },
   { id: 'phone', name: 'Phone Link', desc: 'Send over Wi-Fi', ico: 'phone' },
   { id: 'cloak', name: 'Invisibility Cloak', desc: 'Privacy blur', ico: 'eye-off' },
@@ -43,6 +44,7 @@ function renderToolDetail(s: AppState): string {
   else if (s.tool === 'stopwatch') body = stopwatchView(s);
   else if (s.tool === 'teleprompter') body = teleprompterView(s);
   else if (s.tool === 'clipboard') body = clipboardView(s);
+  else if (s.tool === 'notes') body = notesView(s);
   else if (s.tool === 'shelf') body = shelfView(s);
   else if (s.tool === 'phone') body = phoneView(s);
   else if (s.tool === 'cloak') body = cloakView(s);
@@ -99,16 +101,29 @@ function teleprompterView(s: AppState): string {
 
 function clipboardView(s: AppState): string {
   if (!s.clipboard.length) return `<div class="empty">${icon('clipboard', 26)}<div class="title">Nothing saved yet</div><div class="sub">Copy text anywhere and it appears here.</div></div>`;
-  return `<div class="row spread"><span class="tiny dim">${s.clipboard.length} items · click to copy</span><button class="btn small" data-action="clear-clips">Clear</button></div>
-    <div class="clip-list">${s.clipboard.map(c => `
-      <div class="clip">
+  const items = [...s.clipboard].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.at - a.at);
+  return `<div class="row" style="gap:6px">
+      <input class="search" data-action="clip-search" placeholder="Search clips…" />
+      <button class="btn small" data-action="clear-clips">Clear</button>
+    </div>
+    <div class="clip-list">${items.map(c => `
+      <div class="clip" data-clip>
         <span class="clip-kind">${c.kind === 'link' ? icon('link', 11) : c.kind === 'color' ? icon('droplet', 11) : c.kind === 'code' ? icon('code', 11) : icon('file', 11)}</span>
         <button class="grow" style="text-align:left" data-action="copy-clip" data-arg="${c.id}">
           <span class="clip-text">${escapeHtml(c.text)}</span>
-          <span class="clip-meta">${relativeTime(c.at)} ago · ${c.kind}</span>
+          <span class="clip-meta">${relativeTime(c.at)} ago · ${c.kind}${c.pinned ? ' · pinned' : ''}</span>
         </button>
+        <button class="icon-btn ${c.pinned ? 'pinned' : ''}" style="width:20px;height:20px" data-action="pin-clip" data-arg="${c.id}" aria-label="Pin">${icon('pin', 10)}</button>
         <button class="x icon-btn" style="width:20px;height:20px" data-action="del-clip" data-arg="${c.id}" aria-label="Delete">${icon('x', 10)}</button>
       </div>`).join('')}</div>`;
+}
+
+function notesView(s: AppState): string {
+  return `<textarea class="notes-area" data-action="note-text" spellcheck="false" placeholder="Jot something down…">${escapeHtml(s.notes)}</textarea>
+    <div class="row spread">
+      <span class="tiny dim" data-live="notes-status">Saved locally · survives restarts</span>
+      <button class="btn small" data-action="note-clear">Clear</button>
+    </div>`;
 }
 
 function shelfView(s: AppState): string {

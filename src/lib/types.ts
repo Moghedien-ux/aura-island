@@ -17,6 +17,7 @@ export interface BatteryState {
   present: boolean;
   level: number;
   charging: boolean;
+  minutesLeft: number | null;
 }
 
 export interface VolumeState {
@@ -35,6 +36,15 @@ export interface SystemState {
   volume: VolumeState;
   netDown: number;
   netUp: number;
+  host: string;
+  os: string;
+}
+
+export interface UpdateInfo {
+  current: string;
+  latest: string;
+  url: string;
+  available: boolean;
 }
 
 export interface WeatherState {
@@ -121,6 +131,7 @@ export interface Config {
   showBattery: boolean;
   showClock: boolean;
   showMedia: boolean;
+  quiet: boolean;
   theme: 'dark' | 'midnight' | 'warm';
 }
 
@@ -147,5 +158,6 @@ export const DEFAULT_CONFIG: Config = {
   showBattery: true,
   showClock: true,
   showMedia: true,
+  quiet: false,
   theme: 'dark',
 };
