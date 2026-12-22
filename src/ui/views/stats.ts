@@ -51,7 +51,7 @@ export function renderStats(s: AppState): string {
     </div>
     <div class="divider"></div>
     <div class="row dim" style="justify-content:center;gap:5px;font-size:9px">
-      <span class="dim">${s.system.host || 'this device'}</span><span class="dim">·</span><span class="dim">${s.system.os || ''}</span><span class="dim">·</span><span class="dim">Aura Island 1.2.0</span>
+      <span class="dim">${s.system.host || 'this device'}</span><span class="dim">·</span><span class="dim">${s.system.os || ''}</span><span class="dim">·</span><span class="dim">Aura Island 1.2.1</span>
     </div>
   </div>`;
 }

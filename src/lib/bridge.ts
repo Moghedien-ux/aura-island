@@ -285,7 +285,7 @@ export async function notesWrite(text: string): Promise<void> {
 // ---------------------------------------------------------------- updates
 export async function checkUpdate(): Promise<UpdateInfo> {
   if (isTauri) return invoke<UpdateInfo>('check_update');
-  return { current: '1.2.0', latest: '1.2.0', url: 'https://github.com/Moghedien-ux/aura-island', available: false };
+  return { current: '1.2.1', latest: '1.2.1', url: 'https://github.com/Moghedien-ux/aura-island', available: false };
 }
 
 export async function openUrl(url: string): Promise<void> {

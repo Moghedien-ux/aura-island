@@ -40,7 +40,7 @@ A ready-made Windows installer is built to `release/` (and belongs on the GitHub
 - **Album colours**: the island tints itself with the dominant colour of the playing cover art (decoded natively in Rust, toggleable in Settings).
 - **Edge line** mode: rests as a thin line; hovering reveals the pill (Pro in the original).
 - **Every monitor**: one island per display (resting pill on secondary displays; Pro in the original).
-- Tray icon, global hotkeys (`Ctrl+Alt+N` toggle, `Ctrl+Alt+M` micro, `Ctrl+Alt+H` cloak), start-with-system.
+- Tray icon, global hotkeys (`Ctrl+Alt+N` toggle, `Ctrl+Alt+M` micro – falls back to `Ctrl+Alt+Shift+M` if another app owns it – and `Ctrl+Alt+H` cloak), start-with-system.
 - Keyboard: `1`–`6` switch tabs, `Esc` closes, arrow-friendly focus states.
 - **Quick extras**: clipboard search and pinning, a persisted Quick Notes scratchpad, quiet mode, battery time remaining, and a built-in update checker against GitHub releases.
 
@@ -131,6 +131,9 @@ Open **Tools → Phone Link → Start**. Scan the QR with a phone on the same Wi
 No telemetry. Network is used only for weather (Open-Meteo), lyrics (LRCLIB), optional IP geolocation when no city is set, the update check (GitHub API), and the Phone Link page you start yourself.
 
 ## Changelog
+
+### 1.2.1
+- Fixed a startup crash when another application already owns one of the island's hotkeys. Shortcut registration is now best-effort and can never stop the app from launching; the micro shortcut falls back to `Ctrl+Alt+Shift+M`.
 
 ### 1.2.0
 - **Micro mode**: shrink the island to a tiny empty tab from the panel, the notch's right-click menu, or `Ctrl+Alt+M`; click it to restore.

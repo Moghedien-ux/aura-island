@@ -1,7 +1,7 @@
 {
   "name": "aura-island",
   "private": true,
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Aura Island – a Dynamic Island for every OS.",
   "license": "MIT",
   "type": "module",

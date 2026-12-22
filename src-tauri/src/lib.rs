@@ -324,26 +324,36 @@ fn tray(app: &mut tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+fn bind_shortcut<R: tauri::Runtime>(
+    gs: &tauri_plugin_global_shortcut::GlobalShortcut<R>,
+    shortcut: Shortcut,
+    action: &'static str,
+) -> Result<(), tauri_plugin_global_shortcut::Error> {
+    gs.on_shortcut(shortcut, move |app, _sc, event| {
+        if event.state() == ShortcutState::Pressed {
+            let _ = app.emit("hotkey", action);
+        }
+    })
+}
+
 fn shortcuts(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    let toggle = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyN);
-    let cloak = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyH);
-    let micro = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyM);
     let gs = app.global_shortcut();
-    gs.on_shortcut(toggle, |app, _sc, event| {
-        if event.state() == ShortcutState::Pressed {
-            let _ = app.emit("hotkey", "toggle");
-        }
-    })?;
-    gs.on_shortcut(micro, |app, _sc, event| {
-        if event.state() == ShortcutState::Pressed {
-            let _ = app.emit("hotkey", "micro");
-        }
-    })?;
-    gs.on_shortcut(cloak, |app, _sc, event| {
-        if event.state() == ShortcutState::Pressed {
-            let _ = app.emit("hotkey", "cloak");
-        }
-    })?;
+    let ctrl_alt = Modifiers::CONTROL | Modifiers::ALT;
+
+    // A shortcut that another app already owns must never stop the island from
+    // starting: every binding is best-effort.
+    if let Err(e) = bind_shortcut(&gs, Shortcut::new(Some(ctrl_alt), Code::KeyN), "toggle") {
+        eprintln!("[hotkey] Ctrl+Alt+N unavailable: {e}");
+    }
+    if let Err(e) = bind_shortcut(&gs, Shortcut::new(Some(ctrl_alt), Code::KeyH), "cloak") {
+        eprintln!("[hotkey] Ctrl+Alt+H unavailable: {e}");
+    }
+    // Some drivers and game overlays grab Ctrl+Alt+M, so try a shifted variant too.
+    if bind_shortcut(&gs, Shortcut::new(Some(ctrl_alt), Code::KeyM), "micro").is_err()
+        && bind_shortcut(&gs, Shortcut::new(Some(ctrl_alt | Modifiers::SHIFT), Code::KeyM), "micro").is_err()
+    {
+        eprintln!("[hotkey] micro shortcut unavailable; use the panel button or right-click");
+    }
     Ok(())
 }
 
