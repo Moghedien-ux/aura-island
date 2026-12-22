@@ -33,7 +33,7 @@ export function renderTools(s: AppState): string {
         </button>`;
       }).join('')}
     </div>
-    <div class="hint">Tools run locally. Nothing leaves your machine unless you use Phone Link or lyrics.</div>
+    <div class="hint">Phone Link and lyrics are the only tools that use the network.</div>
   </div>`;
 }
 
@@ -80,7 +80,7 @@ function timerView(s: AppState): string {
       <button class="btn primary" data-action="timer-toggle">${icon(s.timer.running ? 'pause' : 'play', 13)} ${s.timer.running ? 'Pause' : 'Start'}</button>
       <button class="btn" data-action="timer-reset" aria-label="Reset">${icon('refresh', 14)}</button>
     </div>
-    <div class="hint">Runs in the background; the island pulses when time is up.</div>`;
+    <div class="hint">Keeps running while you use other tabs.</div>`;
 }
 
 function stopwatchView(s: AppState): string {
@@ -88,8 +88,7 @@ function stopwatchView(s: AppState): string {
     <div class="action-row">
       <button class="btn primary" data-action="stopwatch-toggle">${icon(s.stopwatch.running ? 'pause' : 'play', 13)} ${s.stopwatch.running ? 'Pause' : 'Start'}</button>
       <button class="btn" data-action="stopwatch-reset" aria-label="Reset">${icon('refresh', 14)}</button>
-    </div>
-    <div class="hint">The stopwatch keeps running while you use other tabs.</div>`;
+    </div>`;
 }
 
 function teleprompterView(s: AppState): string {
@@ -153,9 +152,9 @@ function phoneView(s: AppState): string {
   const p = s.phone;
   return `<div class="qr-box">${p.qr ? p.qr : icon('qr', 96)}</div>
     ${p.running ? `<div class="url-line">${escapeHtml(p.url)}</div>
-      <div class="hint">Scan the code with your phone camera, then send files or text both ways over your local network.</div>
+      <div class="hint">Scan the code with your phone camera to send files or text.</div>
       <div class="action-row"><button class="btn" data-action="phone-stop">${icon('power', 13)} Stop sharing</button></div>`
-    : `<div class="hint">Starts a tiny local web page on your Wi-Fi. Nothing goes to the cloud.</div>
+    : `<div class="hint">Starts a local page on your Wi-Fi.</div>
       <div class="action-row"><button class="btn primary" data-action="phone-start">${icon('phone', 13)} Start Phone Link</button></div>`}`;
 }
 
@@ -168,11 +167,11 @@ function cloakView(s: AppState): string {
 function ringView(s: AppState): string {
   return `<div class="empty" style="padding:16px">${icon('zap', 34)}<div class="title">${s.config.ringLight ? 'Ring light is on' : 'Ring light is off'}</div><div class="sub">A warm glow around the edges of the display, for video calls in dim rooms.</div></div>
     <div class="action-row"><button class="btn ${s.config.ringLight ? 'primary' : ''}" data-action="ring">${icon(s.config.ringLight ? 'check' : 'zap', 13)} ${s.config.ringLight ? 'Turn off' : 'Turn on'}</button></div>
-    <div class="hint">Works on every monitor. The glow is click-through, so it never blocks your apps.</div>`;
+    <div class="hint">Works on every monitor.</div>`;
 }
 
 function screenshotView(s: AppState): string {
-  return `<div class="empty" style="padding:16px">${icon('camera', 34)}<div class="title">Grab what's on screen</div><div class="sub">Saves a PNG into your Pictures folder and puts it on the clipboard path.</div></div>
+  return `<div class="empty" style="padding:16px">${icon('camera', 34)}<div class="title">Grab what's on screen</div><div class="sub">Saves a PNG to your Pictures folder.</div></div>
     <div class="action-row"><button class="btn primary" data-action="screenshot">${icon('camera', 13)} Take screenshot</button></div>
     <div class="hint" data-live="shot-result">${escapeHtml(s.shot)}</div>`;
 }

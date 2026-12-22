@@ -47,7 +47,7 @@ export function renderStats(s: AppState): string {
     </div>
     <div class="stat-block">
       <div class="stat-head"><span class="stat-name">${icon('sparkles', 12)} Island look</span><span class="stat-value" style="font-size:10px">${EFFECTS.find(e => e.id === s.config.effect)?.label || 'None'}</span></div>
-      <div class="hint" style="text-align:left">Rendering at 30fps with automatic pause when hidden. Change the effect in Settings.</div>
+      <div class="hint" style="text-align:left">Change the effect in Settings.</div>
     </div>
     <div class="divider"></div>
     <div class="row dim" style="justify-content:center;gap:5px;font-size:9px">

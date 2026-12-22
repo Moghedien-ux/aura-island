@@ -133,6 +133,9 @@ No telemetry. Network is used only for weather (Open-Meteo), lyrics (LRCLIB), op
 
 ## Changelog
 
+### 1.3.1
+- Trimmed the About block and several hint lines down to the useful part, so the panel reads like an app rather than a pitch.
+
 ### 1.3.0
 - **Tray cleanup**: local notices and agent events are de-duplicated, each row has its own dismiss button, and clearing works for both agent events and local notices. Dismissed events no longer come back or inflate the tab badge.
 - **Feature switches really switch off**: Clipboard, Drop Shelf, Download Progress, Phone Link and AI Agent Alerts stop their background polling in Rust when disabled, and their cards, quick actions, tool tiles and tray sections disappear. Saved settings are loaded before the workers start, and *Every monitor* islands are restored at launch.

@@ -85,8 +85,7 @@ export function renderSettings(s: AppState): string {
 
     <div class="about">
       <div class="logo">Aura <span>Island</span></div>
-      <div>v${__APP_VERSION__} · Tauri 2 + Rust · every OS</div>
-      <div>Free & open source · no account, no tracking.</div>
+      <div>v${__APP_VERSION__}</div>
     </div>
   </div>`;
 }
