@@ -179,13 +179,30 @@ pub enum PlatformCommand {
 }
 
 // ------------------------------------------------------------ shared state
-#[derive(Clone, Debug, Deserialize, Default)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ConfigProbe {
     pub multi_monitor: bool,
     pub clipboard: bool,
+    pub shelf: bool,
     pub downloads: bool,
     pub phone_link: bool,
+    pub agent_notifications: bool,
+}
+
+impl Default for ConfigProbe {
+    fn default() -> Self {
+        // Mirrors DEFAULT_CONFIG in src/lib/types.ts so a missing or older config file
+        // starts with every tool enabled and the same resting window size as 1.2.x.
+        Self {
+            multi_monitor: false,
+            clipboard: true,
+            shelf: true,
+            downloads: true,
+            phone_link: true,
+            agent_notifications: true,
+        }
+    }
 }
 
 pub struct Shared {

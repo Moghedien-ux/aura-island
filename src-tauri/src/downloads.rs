@@ -30,6 +30,17 @@ pub fn spawn(shared: Arc<Shared>, app: AppHandle) {
         let dir = downloads_dir();
         let mut last = String::new();
         loop {
+            if !shared.config.lock().unwrap().downloads {
+                let mut list = shared.downloads.lock().unwrap();
+                if !list.is_empty() {
+                    list.clear();
+                    drop(list);
+                    let _ = app.emit("downloads-changed", ());
+                }
+                last.clear();
+                std::thread::sleep(Duration::from_secs(2));
+                continue;
+            }
             let mut items: Vec<DownloadItem> = Vec::new();
             if let Ok(rd) = std::fs::read_dir(&dir) {
                 for entry in rd.flatten() {

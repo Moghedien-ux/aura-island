@@ -1,6 +1,6 @@
 import { bytes, duration, escapeHtml, relativeTime } from '../../lib/util';
 import { icon } from '../icons';
-import { timerText } from '../state';
+import { teleprompterHint, timerText } from '../state';
 import type { AppState } from '../state';
 
 const TOOLS = [
@@ -18,10 +18,14 @@ const TOOLS = [
 
 export function renderTools(s: AppState): string {
   if (s.tool) return renderToolDetail(s);
+  const available = TOOLS.filter(t =>
+    (t.id !== 'clipboard' || s.config.clipboard)
+    && (t.id !== 'shelf' || s.config.shelf)
+    && (t.id !== 'phone' || s.config.phoneLink));
   return `<div class="view tools-view stagger">
     <div class="section-label">Tools</div>
     <div class="tools-grid">
-      ${TOOLS.map(t => {
+      ${available.map(t => {
         const on = (t.id === 'cloak' && s.cloaked) || (t.id === 'ring' && s.config.ringLight) || (t.id === 'phone' && s.phone.running);
         return `<button class="tool-card ${on ? 'on' : ''}" data-action="tool" data-arg="${t.id}">
           <span class="tool-ico">${icon(t.ico, 14)}</span>
@@ -69,7 +73,7 @@ function timerView(s: AppState): string {
       ${[5, 10, 25, 45].map(m => `<button class="chip ${s.timer.total === m * 60 ? 'active' : ''}" data-action="timer-preset" data-arg="${m}">${m} min</button>`).join('')}
     </div>
     <div class="row" style="gap:6px;justify-content:center">
-      <input class="search" style="max-width:88px;text-align:center" type="number" min="1" max="180" placeholder="Custom min" data-action="timer-custom" aria-label="Custom minutes" />
+      <input class="search" style="max-width:88px;text-align:center" type="number" min="1" max="180" placeholder="Custom min" value="${escapeHtml(s.timerCustom)}" data-action="timer-custom" aria-label="Custom minutes" />
       <button class="btn small" data-action="timer-custom-set">Set</button>
     </div>
     <div class="action-row">
@@ -89,25 +93,28 @@ function stopwatchView(s: AppState): string {
 }
 
 function teleprompterView(s: AppState): string {
+  const tp = s.teleprompter;
+  const paragraphs = tp.text.split(/\n+/).filter(p => p.trim());
+  const body = paragraphs.map(p => `<p>${escapeHtml(p)}</p>`).join('');
   return `<div class="tp-controls">
-      <button class="btn small primary" data-action="tp-toggle">${icon(s.teleprompter.running ? 'pause' : 'play', 12)} ${s.teleprompter.running ? 'Pause' : 'Scroll'}</button>
+      <button class="btn small primary" data-action="tp-toggle">${icon(tp.running ? 'pause' : 'play', 12)} ${tp.running ? 'Pause' : 'Scroll'}</button>
       <span class="tiny dim">Speed</span>
-      <input type="range" min="20" max="140" value="${s.teleprompter.speed}" data-action="tp-speed" style="--v:${((s.teleprompter.speed - 20) / 120) * 100}%;flex:1" aria-label="Scroll speed" />
-      <button class="chip ${s.teleprompter.mirror ? 'active' : ''}" data-action="tp-mirror">Mirror</button>
+      <input type="range" min="20" max="140" value="${tp.speed}" data-action="tp-speed" style="--v:${((tp.speed - 20) / 120) * 100}%;flex:1" aria-label="Scroll speed" />
+      <button class="chip ${tp.mirror ? 'active' : ''}" data-action="tp-mirror">Mirror</button>
     </div>
-    <div class="teleprompter-text" data-mirror="${s.teleprompter.mirror}" id="tp-scroll" style="${s.teleprompter.mirror ? 'transform:scaleX(-1)' : ''}">
-      ${s.teleprompter.running
-        ? s.teleprompter.text.split(/\n+/).filter(Boolean).map(p => `<p style="margin:0 0 14px">${escapeHtml(p)}</p>`).join('')
-        : `<textarea data-action="tp-text" spellcheck="false" placeholder="Paste your script…">${escapeHtml(s.teleprompter.text)}</textarea>`}
-    </div>
-    <div class="hint">${s.teleprompter.text.trim().split(/\s+/).filter(Boolean).length} words · ${Math.max(1, Math.round(s.teleprompter.text.trim().split(/\s+/).filter(Boolean).length / 150))} min at 150 wpm</div>`;
+    ${tp.running
+      ? `<div class="teleprompter-text tp-run" id="tp-scroll" data-mirror="${tp.mirror}">
+           <div class="tp-mirror" style="${tp.mirror ? 'transform:scaleX(-1)' : ''}">${body || '<p class="dim">Nothing to scroll yet.</p>'}<div class="tp-tail"></div></div>
+         </div>`
+      : `<textarea class="teleprompter-text tp-edit" id="tp-scroll" data-action="tp-text" spellcheck="false" placeholder="Paste your script…" style="${tp.mirror ? 'transform:scaleX(-1)' : ''}">${escapeHtml(tp.text)}</textarea>`}
+    <div class="hint" data-live="tp-hint">${teleprompterHint(tp.text)}</div>`;
 }
 
 function clipboardView(s: AppState): string {
   if (!s.clipboard.length) return `<div class="empty">${icon('clipboard', 26)}<div class="title">Nothing saved yet</div><div class="sub">Copy text anywhere and it appears here.</div></div>`;
   const items = [...s.clipboard].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.at - a.at);
   return `<div class="row" style="gap:6px">
-      <input class="search" data-action="clip-search" placeholder="Search clips…" />
+      <input class="search" data-action="clip-search" placeholder="Search clips…" value="${escapeHtml(s.clipQuery)}" />
       <button class="btn small" data-action="clear-clips">Clear</button>
     </div>
     <div class="clip-list">${items.map(c => `

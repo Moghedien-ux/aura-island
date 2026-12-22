@@ -24,6 +24,9 @@ fn qr_svg(text: &str) -> Option<String> {
 }
 
 pub fn start(shared: Arc<Shared>, app: AppHandle) -> Result<PhoneStatus, String> {
+    if !shared.config.lock().unwrap().phone_link {
+        return Err("Phone Link is turned off in Settings".into());
+    }
     stop(&shared);
     let listener = TcpListener::bind("0.0.0.0:0").map_err(|e| e.to_string())?;
     listener.set_nonblocking(true).map_err(|e| e.to_string())?;
@@ -147,6 +150,9 @@ fn handle(mut stream: TcpStream, shared: Arc<Shared>, app: AppHandle, token: Arc
             }
         }
         ("POST", "/api/upload") if authed => {
+            if !shared.config.lock().unwrap().shelf {
+                return respond(&mut stream, "403 Forbidden", "text/plain", b"Drop Shelf is off");
+            }
             let name = param(query, "name").filter(|n| !n.is_empty()).unwrap_or(header_name);
             match save_upload(&shared, &name, &body) {
                 Ok(path) => {
@@ -206,6 +212,9 @@ fn save_upload(shared: &Shared, name: &str, body: &[u8]) -> Result<String, Strin
 }
 
 pub(crate) fn push_agent(shared: &Shared, app: &AppHandle, agent: &str, title: &str, body: &str, status: &str) {
+    if !shared.config.lock().unwrap().agent_notifications {
+        return;
+    }
     let ev = AgentEvent {
         id: now_ms(),
         agent: agent.into(),

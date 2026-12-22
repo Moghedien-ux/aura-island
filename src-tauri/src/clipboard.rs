@@ -29,22 +29,27 @@ pub fn spawn(shared: Arc<Shared>, app: AppHandle) {
         let mut last = cb.get_text().unwrap_or_default();
         loop {
             if let Ok(text) = cb.get_text() {
-                if text != last && !text.trim().is_empty() && text.len() <= 100_000 {
+                if text != last {
+                    // Always remember the latest text so re-enabling the feature
+                    // starts fresh instead of recording what was copied while off.
                     last = text.clone();
-                    let mut list = shared.clipboard.lock().unwrap();
-                    if !list.iter().any(|i| i.text == text) {
-                        let id = now_ms();
-                        let kind = classify(&text).to_string();
-                        list.insert(0, ClipboardItem {
-                            id,
-                            text,
-                            kind,
-                            at: id,
-                            pinned: false,
-                        });
-                        list.truncate(60);
-                        drop(list);
-                        let _ = app.emit("clipboard-changed", ());
+                    let enabled = shared.config.lock().unwrap().clipboard;
+                    if enabled && !text.trim().is_empty() && text.len() <= 100_000 {
+                        let mut list = shared.clipboard.lock().unwrap();
+                        if !list.iter().any(|i| i.text == text) {
+                            let id = now_ms();
+                            let kind = classify(&text).to_string();
+                            list.insert(0, ClipboardItem {
+                                id,
+                                text,
+                                kind,
+                                at: id,
+                                pinned: false,
+                            });
+                            list.truncate(60);
+                            drop(list);
+                            let _ = app.emit("clipboard-changed", ());
+                        }
                     }
                 }
             }

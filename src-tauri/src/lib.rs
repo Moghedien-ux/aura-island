@@ -306,6 +306,9 @@ fn tray(app: &mut tauri::App) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "quit" => app.exit(0),
+            "open" => {
+                let _ = app.emit("hotkey", "open");
+            }
             _ => {
                 let _ = app.emit("hotkey", "toggle");
             }
@@ -382,6 +385,9 @@ pub fn run() {
             std::fs::create_dir_all(&config_dir)?;
             std::fs::create_dir_all(&data_dir)?;
             let config_path = config_dir.join("config.json");
+            // Load feature toggles before the workers start so disabled tools stay off
+            // from the very first poll, not only after the UI saves its config.
+            let probe = config::probe(&config::read_raw(&config_path));
 
             let (tx, rx) = mpsc::channel();
             let shared = Arc::new(Shared {
@@ -394,7 +400,7 @@ pub fn run() {
                 downloads: Mutex::new(Vec::new()),
                 agents: Mutex::new(Vec::new()),
                 phone: Mutex::new(PhoneStatus::default()),
-                config: Mutex::new(ConfigProbe::default()),
+                config: Mutex::new(probe.clone()),
                 media_tx: tx,
                 config_path,
                 data_dir,
@@ -415,6 +421,9 @@ pub fn run() {
             if let Some(win) = app.get_webview_window("main") {
                 place_at_top(&win);
                 let _ = win.show();
+            }
+            if probe.multi_monitor {
+                let _ = overlay::sync_islands(&handle, true);
             }
             Ok(())
         })

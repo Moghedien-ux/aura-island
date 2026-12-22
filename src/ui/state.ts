@@ -31,7 +31,7 @@ export interface AppState {
   cloaked: boolean;
   timer: TimerState;
   stopwatch: { elapsed: number; running: boolean };
-  teleprompter: { running: boolean; speed: number; mirror: boolean; text: string };
+  teleprompter: { running: boolean; speed: number; mirror: boolean; text: string; scroll: number };
   lyricIndex: number;
   shot: string;
   toast: { text: string; icon: string; until: number } | null;
@@ -39,6 +39,8 @@ export interface AppState {
   notes: string;
   micro: boolean;
   quitArmed: boolean;
+  clipQuery: string;
+  timerCustom: string;
 }
 
 export function greeting(d = new Date()): string {
@@ -95,4 +97,20 @@ export function currentLyric(s: AppState): { current: string; next: string } {
     if (lines[i].time <= s.media.position) idx = i;
   }
   return { current: lines[idx]?.text || '', next: lines[idx + 1]?.text || '' };
+}
+
+/** Index of the lyric line playing at the current position. */
+export function activeLyricIndex(s: AppState): number {
+  const lines = s.lyrics?.lines || [];
+  let idx = 0;
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].time <= s.media.position) idx = i;
+  }
+  return idx;
+}
+
+export function teleprompterHint(text: string): string {
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  const mins = Math.max(1, Math.round(words / 150));
+  return `${words} words · ${mins} min at 150 wpm`;
 }

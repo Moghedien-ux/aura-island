@@ -26,6 +26,9 @@ fn save(shared: &Shared) {
 }
 
 pub fn add(shared: &Shared, paths: &[String]) -> Vec<ShelfItem> {
+    if !shared.config.lock().unwrap().shelf {
+        return Vec::new();
+    }
     let mut added = Vec::new();
     {
         let mut items = shared.shelf.lock().unwrap();

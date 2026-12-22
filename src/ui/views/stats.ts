@@ -27,7 +27,7 @@ export function renderStats(s: AppState): string {
       <div class="stat-mini">
         <div class="k">${icon('battery', 11)} Battery</div>
         <div class="v" data-live="battery-mini">${b.present ? Math.round(b.level) + '%' : 'AC'}</div>
-        <div class="s">${b.charging ? 'charging' : b.present ? 'discharging' : 'desktop'}</div>
+        <div class="s" data-live="battery-state">${b.charging ? 'charging' : b.present ? 'discharging' : 'desktop'}</div>
       </div>
       <div class="stat-mini">
         <div class="k">${icon('activity', 11)} Network</div>
@@ -37,7 +37,7 @@ export function renderStats(s: AppState): string {
       <div class="stat-mini">
         <div class="k">${icon('volume', 11)} Volume</div>
         <div class="v" data-live="volume-mini">${Math.round(sy.volume.level)}%</div>
-        <div class="s">${sy.volume.muted ? 'muted' : 'output'}</div>
+        <div class="s" data-live="volume-sub">${sy.volume.muted ? 'muted' : 'output'}</div>
       </div>
       <div class="stat-mini">
         <div class="k">${icon('clock', 11)} Uptime</div>
@@ -51,7 +51,7 @@ export function renderStats(s: AppState): string {
     </div>
     <div class="divider"></div>
     <div class="row dim" style="justify-content:center;gap:5px;font-size:9px">
-      <span class="dim">${s.system.host || 'this device'}</span><span class="dim">·</span><span class="dim">${s.system.os || ''}</span><span class="dim">·</span><span class="dim">Aura Island 1.2.1</span>
+      <span class="dim">${s.system.host || 'this device'}</span><span class="dim">·</span><span class="dim">${s.system.os || ''}</span><span class="dim">·</span><span class="dim">Aura Island ${__APP_VERSION__}</span>
     </div>
   </div>`;
 }

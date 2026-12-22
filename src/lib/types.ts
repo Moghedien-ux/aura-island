@@ -124,7 +124,6 @@ export interface Config {
   phoneLink: boolean;
   downloads: boolean;
   agentNotifications: boolean;
-  cloak: boolean;
   ringLight: boolean;
   showWeather: boolean;
   weatherCity: string;
@@ -132,7 +131,6 @@ export interface Config {
   showClock: boolean;
   showMedia: boolean;
   quiet: boolean;
-  theme: 'dark' | 'midnight' | 'warm';
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -151,7 +149,6 @@ export const DEFAULT_CONFIG: Config = {
   phoneLink: true,
   downloads: true,
   agentNotifications: true,
-  cloak: false,
   ringLight: false,
   showWeather: true,
   weatherCity: '',
@@ -159,5 +156,4 @@ export const DEFAULT_CONFIG: Config = {
   showClock: true,
   showMedia: true,
   quiet: false,
-  theme: 'dark',
 };

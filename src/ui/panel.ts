@@ -1,7 +1,7 @@
 import { escapeHtml } from '../lib/util';
 import { icon } from './icons';
 import type { AppState, TabId } from './state';
-import { activeDownloads, workingAgents } from './state';
+import { activeDownloads, weatherIcon, workingAgents } from './state';
 import { renderHome } from './views/home';
 import { renderMusic } from './views/music';
 import { renderTray } from './views/tray';
@@ -31,6 +31,7 @@ function view(s: AppState): string {
 
 export function renderPanel(s: AppState): string {
   const vol = s.system.volume;
+  const volIco = vol.muted || vol.level === 0 ? 'volume-x' : 'volume';
   const temp = s.weather ? `${Math.round(s.weather.temperature)}°` : '';
   const badge = (id: TabId): string => {
     if (id === 'tray') {
@@ -46,12 +47,12 @@ export function renderPanel(s: AppState): string {
     <div class="panel-top">
       <div class="top-icons">
         ${icon('bluetooth', 12, 'on')}
-        ${icon(vol.muted || vol.level === 0 ? 'volume-x' : 'volume', 12, 'on')}
+        <span data-live="top-volume" data-icon-size="12" data-icon-cls="on">${icon(volIco, 12, 'on')}</span>
         ${icon('wifi', 12, 'on')}
         ${workingAgents(s) ? `<span class="tiny" style="color:var(--accent)">${workingAgents(s)} agent${workingAgents(s) === 1 ? '' : 's'}</span>` : ''}
       </div>
       <div class="top-right">
-        ${s.weather ? `<span class="weather-chip">${icon('sun', 10)} ${temp} <span class="dim" style="max-width:54px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(s.weather.city)}</span></span>` : ''}
+        ${s.config.showWeather && s.weather ? `<span class="weather-chip">${icon(weatherIcon(s.weather.code), 10)} ${temp} <span class="dim" style="max-width:54px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(s.weather.city)}</span></span>` : ''}
         <button class="icon-btn" data-action="tab" data-arg="settings" aria-label="Settings">${icon('settings', 13)}</button>
         <button class="icon-btn" data-action="micro" title="Shrink to a dot" aria-label="Shrink to a dot">${icon('minus', 13)}</button>
         <button class="icon-btn ${s.quitArmed ? 'danger' : ''}" data-action="quit" title="${s.quitArmed ? 'Click again to quit' : 'Quit Aura Island'}" aria-label="Quit Aura Island">${icon('power', 13)}</button>

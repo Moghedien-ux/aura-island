@@ -53,7 +53,8 @@ export function renderSettings(s: AppState): string {
 
     <div class="section-label">Tools</div>
     <div class="set-group">
-      ${row('clipboard', 'Clipboard History', 'Saved text clips, links, colors and one-click re-copy.', toggle('clipboard', c.clipboard))}      ${row('folder', 'Drop Shelf', 'Park files in the notch, with Phone Link transfer.', toggle('shelf', c.shelf))}
+      ${row('clipboard', 'Clipboard History', 'Saved text clips, links, colors and one-click re-copy.', toggle('clipboard', c.clipboard))}
+      ${row('folder', 'Drop Shelf', 'Park files in the notch, with Phone Link transfer.', toggle('shelf', c.shelf))}
       ${row('phone', 'Phone Link', 'Scan a code to send files and text over Wi-Fi.', toggle('phoneLink', c.phoneLink))}
       ${row('download', 'Download Progress', 'An arrow while files are downloading.', toggle('downloads', c.downloads))}
       ${row('bot', 'AI Agent Alerts', 'Working state, completions and approvals from local agents.', toggle('agentNotifications', c.agentNotifications))}
@@ -75,7 +76,7 @@ export function renderSettings(s: AppState): string {
     <div class="set-group">
       <div class="set-row">
         <span class="ico">${icon('refresh', 13)}</span>
-        <span class="txt"><span class="name">Aura Island v${s.update?.current || '1.2.1'}</span><span class="desc" style="display:block">${s.update?.available ? `v${s.update.latest} is available on GitHub` : 'You are up to date'}</span></span>
+        <span class="txt"><span class="name">Aura Island v${s.update?.current || __APP_VERSION__}</span><span class="desc" style="display:block">${s.update?.available ? `v${s.update.latest} is available on GitHub` : 'You are up to date'}</span></span>
         ${s.update?.available
           ? `<button class="btn small accent" data-action="open-update">Get v${s.update.latest}</button>`
           : `<button class="btn small" data-action="check-update">Check</button>`}
@@ -84,8 +85,8 @@ export function renderSettings(s: AppState): string {
 
     <div class="about">
       <div class="logo">Aura <span>Island</span></div>
-      <div>v1.2.1 · Tauri 2 + Rust · every OS</div>
-      <div>Every feature from the original app is included here, free.</div>
+      <div>v${__APP_VERSION__} · Tauri 2 + Rust · every OS</div>
+      <div>Free & open source · no account, no tracking.</div>
     </div>
   </div>`;
 }

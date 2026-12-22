@@ -13,8 +13,9 @@ import { DEFAULT_CONFIG, type Config, type MediaState, type SystemState } from '
 import { renderClosed as closedHtml } from './ui/closed';
 import { TABS, renderPanel } from './ui/panel';
 import { mountEffect, paintEffectPreview, type EffectHandle } from './ui/effects';
+import { icon } from './ui/icons';
 import type { AppState } from './ui/state';
-import { effectiveAccent } from './ui/state';
+import { activeLyricIndex, effectiveAccent, teleprompterHint } from './ui/state';
 import { duration } from './lib/util';
 
 const islandEl = document.getElementById('island') as HTMLElement;
@@ -52,7 +53,7 @@ const state: AppState = {
   cloaked: false,
   timer: { total: 25 * 60, remaining: 25 * 60, running: false },
   stopwatch: { elapsed: 0, running: false },
-  teleprompter: { running: false, speed: 60, mirror: false, text: '' },
+  teleprompter: { running: false, speed: 60, mirror: false, text: '', scroll: 0 },
   lyricIndex: 0,
   shot: '',
   toast: null,
@@ -60,12 +61,16 @@ const state: AppState = {
   notes: '',
   micro: false,
   quitArmed: false,
+  clipQuery: '',
+  timerCustom: '',
 };
 
 // ============================================================ rendering
 let effectHandle: EffectHandle | null = null;
 let closedKey = '';
 let panelKey = '';
+let renderedTab = '';
+let renderedTool: string | null = null;
 
 function renderClosed(force = false): void {
   const s = state;
@@ -73,7 +78,7 @@ function renderClosed(force = false): void {
     s.media.title, s.media.artist, s.media.playing, s.media.art, s.peek,
     s.system.battery.level, s.system.battery.charging, s.system.battery.present,
     s.weather?.temperature, s.weather?.code,
-    s.config.showBattery, s.config.showClock, s.config.showMedia,
+    s.config.showBattery, s.config.showClock, s.config.showMedia, s.config.showWeather,
     new Date().toTimeString().slice(0, 5), s.cloaked, s.toast?.text, s.toast?.until, s.micro,
   ]);
   if (!force && key === closedKey) return;
@@ -84,16 +89,71 @@ function renderClosed(force = false): void {
   if (!state.open) applyLayout();
 }
 
+function lyricsSignature(): string {
+  const l = state.lyrics;
+  if (!l) return 'none';
+  const first = l.lines[0]?.text || '';
+  const last = l.lines[l.lines.length - 1]?.text || '';
+  return `${l.lines.length}|${first}|${last}|${l.plain.length}`;
+}
+
 function panelSignature(): string {
   const s = state;
   return JSON.stringify([
     s.tab, s.tool, s.config, s.media.title, s.media.artist, s.media.playing, s.media.art,
-    s.media.accent, s.media.duration, s.clipboard.map(c => c.id), s.shelf.map(f => f.id),
-    s.downloads.map(d => d.name + d.active), s.agents.map(a => `${a.id}${a.status}`),
-    s.notifications.length, s.phone.running, s.phone.qr, s.lyrics?.lines.length,
+    s.media.accent, s.media.duration, s.clipboard.map(c => `${c.id}:${c.pinned ? 1 : 0}`),
+    s.shelf.map(f => f.id), s.downloads.map(d => `${d.name}:${d.size}:${d.active ? 1 : 0}`),
+    s.agents.map(a => `${a.id}:${a.status}`), s.notifications.map(n => n.id),
+    s.phone.running, s.phone.qr, s.phone.url, lyricsSignature(),
+    s.weather?.temperature, s.weather?.code, s.weather?.label, s.weather?.city,
     s.cloaked, s.timer.total, s.stopwatch.running, s.teleprompter.running,
-    s.teleprompter.mirror, s.shot, s.update?.available,
+    s.teleprompter.mirror, s.shot, s.update?.available, s.update?.latest,
   ]);
+}
+
+interface FocusSnapshot {
+  action: string;
+  arg: string;
+  value: string;
+  start: number | null;
+  end: number | null;
+  scroll: number;
+  isText: boolean;
+}
+
+/** Remembers the focused input so an innerHTML re-render never eats typing. */
+function captureFocus(): FocusSnapshot | null {
+  const el = document.activeElement as HTMLInputElement | HTMLTextAreaElement | null;
+  if (!el || !panelEl.contains(el)) return null;
+  if (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') return null;
+  let start: number | null = null;
+  let end: number | null = null;
+  try {
+    start = el.selectionStart;
+    end = el.selectionEnd;
+  } catch { /* number/range inputs have no text selection */ }
+  return {
+    action: el.dataset.action || '',
+    arg: el.dataset.arg || '',
+    value: el.value,
+    start,
+    end,
+    scroll: el.scrollTop,
+    isText: el.type !== 'range' && el.type !== 'checkbox' && el.type !== 'number',
+  };
+}
+
+function restoreFocus(snap: FocusSnapshot | null): void {
+  if (!snap?.action) return;
+  const all = Array.from(panelEl.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(`[data-action="${snap.action}"]`));
+  const el = all.find(e => (e.dataset.arg || '') === snap.arg) || all[0];
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  if (snap.isText && el.type !== 'range' && el.value !== snap.value) el.value = snap.value;
+  if (snap.start != null) {
+    try { el.setSelectionRange(snap.start, snap.end ?? snap.start); } catch { /* unsupported input type */ }
+  }
+  if (el.tagName === 'TEXTAREA' || el.id === 'tp-scroll') el.scrollTop = snap.scroll;
 }
 
 function renderPanelView(force = false): void {
@@ -101,9 +161,40 @@ function renderPanelView(force = false): void {
   const key = panelSignature();
   if (!force && key === panelKey) return;
   panelKey = key;
+
+  const focus = captureFocus();
+  const sameView = renderedTab === state.tab && renderedTool === state.tool;
+  const prevScroll = sameView ? (panelEl.querySelector<HTMLElement>('.view')?.scrollTop ?? 0) : 0;
+
+  // Entry animations only play when the view really changes; live data refreshes
+  // re-render in place without replaying the stagger.
+  panelEl.classList.toggle('fresh', !sameView);
   panelEl.innerHTML = renderPanel(state);
+  renderedTab = state.tab;
+  renderedTool = state.tool;
+
+  const view = panelEl.querySelector<HTMLElement>('.view');
+  if (view && sameView) view.scrollTop = prevScroll;
+
+  if (state.tab === 'tools' && state.tool === 'teleprompter') {
+    const tp = document.getElementById('tp-scroll') as HTMLElement | null;
+    if (tp) {
+      if (focus?.action === 'tp-text') {
+        state.teleprompter.scroll = focus.scroll;
+        tp.scrollTop = focus.scroll;
+      } else {
+        tp.scrollTop = state.teleprompter.scroll;
+      }
+    }
+  }
+  if (state.tab === 'tools' && state.tool === 'clipboard') applyClipFilter(state.clipQuery);
+  // The sheet is rebuilt from scratch, so mark and scroll to the current line.
+  state.lyricIndex = -1;
+  syncLyricsSheet(false);
+  restoreFocus(focus);
   mountPanelEffect();
   paintPreviews();
+  redrawSparks();
 }
 
 function paintPreviews(): void {
@@ -157,6 +248,7 @@ function applyLayout(): void {
 function openIsland(): void {
   state.open = true;
   state.peek = false;
+  state.micro = false;
   syncIslandData();
   renderPanelView(true);
   applyLayout();
@@ -166,11 +258,13 @@ function collapse(): void {
   if (!state.open) return;
   state.open = false;
   state.tool = null;
-  state.teleprompter.running = false;
+  stopTeleprompter();
   panelKey = '';
   panelEl.innerHTML = '';
   effectHandle?.destroy();
   effectHandle = null;
+  renderedTab = '';
+  renderedTool = null;
   syncIslandData();
   renderClosed(true);
   applyLayout();
@@ -182,11 +276,13 @@ function enterMicro(): void {
   state.peek = false;
   state.micro = true;
   state.tool = null;
-  state.teleprompter.running = false;
+  stopTeleprompter();
   panelKey = '';
   panelEl.innerHTML = '';
   effectHandle?.destroy();
   effectHandle = null;
+  renderedTab = '';
+  renderedTool = null;
   syncIslandData();
   renderClosed(true);
   applyLayout();
@@ -209,6 +305,30 @@ function setStyle(name: string, prop: string, value: string): void {
   document.querySelectorAll<HTMLElement>(`[data-live="${name}"]`).forEach(el => { if (el.style.getPropertyValue(prop) !== value) el.style.setProperty(prop, value); });
 }
 
+function setIcon(name: string, ico: string, size = 14): void {
+  document.querySelectorAll<HTMLElement>(`[data-live="${name}"]`).forEach(el => {
+    if (el.dataset.icon === ico) return;
+    el.dataset.icon = ico;
+    el.innerHTML = icon(ico, Number(el.dataset.iconSize) || size, el.dataset.iconCls || '');
+  });
+}
+
+function syncLyricsSheet(smooth: boolean): void {
+  const sheet = document.querySelector<HTMLElement>('[data-live="lyrics-sheet"]');
+  if (!sheet || !state.lyrics?.lines.length) return;
+  const rows = sheet.querySelectorAll<HTMLElement>('.lyric-row');
+  const idx = activeLyricIndex(state);
+  rows.forEach((r, i) => r.classList.toggle('active', i === idx));
+  if (idx !== state.lyricIndex) {
+    const row = rows[idx];
+    state.lyricIndex = idx;
+    if (row) sheet.scrollTo({
+      top: row.offsetTop - sheet.clientHeight / 2 + row.offsetHeight / 2,
+      behavior: smooth ? 'smooth' : 'auto',
+    });
+  }
+}
+
 function updateLive(): void {
   const sy = state.system;
   const now = new Date();
@@ -223,6 +343,8 @@ function updateLive(): void {
       : 'Plugged in');
   setText('battery-ring-text', sy.battery.present ? `${Math.round(sy.battery.level)}` : 'AC');
   setText('battery-mini', sy.battery.present ? `${Math.round(sy.battery.level)}%` : 'AC');
+  setText('battery-state', sy.battery.charging ? 'charging' : sy.battery.present ? 'discharging' : 'desktop');
+  setIcon('battery-head-ico', sy.battery.charging ? 'battery-charging' : 'battery', 13);
   const ring = document.querySelector<SVGCircleElement>('[data-live="battery-ring"]');
   if (ring) {
     const c = 2 * Math.PI * 18;
@@ -242,6 +364,10 @@ function updateLive(): void {
   setText('net-up', `↑ ${bytesShort(sy.netUp)}/s`);
   setText('volume-mini', `${Math.round(sy.volume.level)}%`);
   setText('volume-text', `${Math.round(sy.volume.level)}%`);
+  setText('volume-sub', sy.volume.muted ? 'muted' : 'output');
+  const volIco = sy.volume.muted || sy.volume.level === 0 ? 'volume-x' : 'volume';
+  setIcon('mute-ico', volIco);
+  setIcon('top-volume', volIco, 12);
   setText('uptime', duration(sy.uptime));
   setText('timer-tile', timerLabel());
   setText('timer-big', timerLabel());
@@ -253,26 +379,22 @@ function updateLive(): void {
   setText('stopwatch', duration(state.stopwatch.elapsed));
 
   const seek = document.querySelector<HTMLInputElement>('[data-live="seek"]');
-  if (seek && document.activeElement !== seek) {
-    seek.value = String(Math.round(state.media.position));
-    seek.style.setProperty('--v', `${state.media.duration ? (state.media.position / state.media.duration) * 100 : 0}%`);
+  if (seek) {
+    const max = String(Math.max(1, Math.round(state.media.duration)));
+    if (seek.max !== max) seek.max = max;
+    const disabled = !(state.media.duration > 0);
+    if (seek.disabled !== disabled) seek.disabled = disabled;
+    if (document.activeElement !== seek) {
+      seek.value = String(Math.round(state.media.position));
+      seek.style.setProperty('--v', `${state.media.duration ? (state.media.position / state.media.duration) * 100 : 0}%`);
+    }
   }
+  setText('duration-total', state.media.duration > 0 ? duration(state.media.duration) : '--:--');
   if (state.media.duration > 0) {
     setStyle('pill-progress', 'width', `${Math.min(100, (state.media.position / state.media.duration) * 100).toFixed(1)}%`);
   }
   setText('position', duration(state.media.position));
-  const sheet = document.querySelector<HTMLElement>('[data-live="lyrics-sheet"]');
-  if (sheet && state.lyrics?.lines.length) {
-    const rows = sheet.querySelectorAll<HTMLElement>('.lyric-row');
-    let idx = 0;
-    state.lyrics.lines.forEach((l, i) => { if (l.time <= state.media.position) idx = i; });
-    rows.forEach((r, i) => r.classList.toggle('active', i === idx));
-    if (idx !== state.lyricIndex) {
-      state.lyricIndex = idx;
-      const row = rows[idx];
-      if (row) sheet.scrollTo({ top: row.offsetTop - sheet.clientHeight / 2 + row.offsetHeight / 2, behavior: 'smooth' });
-    }
-  }
+  syncLyricsSheet(true);
   const vol = document.querySelector<HTMLInputElement>('[data-live="volume"]');
   if (vol && document.activeElement !== vol) {
     vol.value = String(Math.round(sy.volume.level));
@@ -304,16 +426,23 @@ async function refreshSystem(): Promise<void> {
 }
 
 function mediaKey(m: MediaState): string {
-  return `${m.title}|${m.artist}|${m.album}|${m.playing}|${m.active}|${m.art ? m.art.length : 0}`;
+  // Include late-arriving metadata (duration, cover accent) so seek limits,
+  // total time and tints refresh when a player fills them in after the title.
+  return `${m.title}|${m.artist}|${m.album}|${m.playing}|${m.active}|${m.duration}|${m.art ? m.art.length : 0}|${m.accent || ''}`;
 }
 
 async function refreshMedia(): Promise<void> {
   const before = mediaKey(state.media);
+  const prevTrack = `${state.media.title}|${state.media.artist}`;
   try {
     state.media = await getMedia();
   } catch { return; }
   if (mediaKey(state.media) !== before) {
-    state.lyricIndex = -1;
+    const trackChanged = `${state.media.title}|${state.media.artist}` !== prevTrack;
+    if (trackChanged) {
+      state.lyrics = null;
+      state.lyricIndex = -1;
+    }
     syncIslandData();
     renderClosed(true);
     void refreshLyrics();
@@ -329,10 +458,10 @@ async function refreshLists(): Promise<void> {
     const [clip, shelf, downloads, agents, phone] = await Promise.all([
       listClipboard(), listShelf(), listDownloads(), listAgentEvents(), phoneStatus(),
     ]);
-    state.clipboard = clip;
-    state.shelf = shelf;
-    state.downloads = downloads;
-    state.agents = agents;
+    state.clipboard = state.config.clipboard ? clip : [];
+    state.shelf = state.config.shelf ? shelf : [];
+    state.downloads = state.config.downloads ? downloads : [];
+    state.agents = state.config.agentNotifications ? agents : [];
     state.phone = phone;
     renderPanelView();
   } catch { /* ignore */ }
@@ -351,7 +480,7 @@ let lyricsFor = '';
 async function refreshLyrics(): Promise<void> {
   if (isSecondary) return;
   const m = state.media;
-  const key = `${m.title}|${m.artist}`;
+  const key = `${m.title}|${m.artist}|${Math.round(m.duration || 0)}`;
   if (!m.title || key === lyricsFor) return;
   lyricsFor = key;
   try {
@@ -401,6 +530,66 @@ function drawSpark(canvas: HTMLCanvasElement, data: number[]): void {
   ctx.stroke();
 }
 
+function redrawSparks(): void {
+  document.querySelectorAll<HTMLCanvasElement>('[data-spark]').forEach(c => {
+    const data = history[c.dataset.spark || ''];
+    if (data) drawSpark(c, data);
+  });
+}
+
+// ============================================================ teleprompter
+let tpRaf = 0;
+let tpLast = 0;
+
+function stopTeleprompter(reset = false): void {
+  if (tpRaf) {
+    cancelAnimationFrame(tpRaf);
+    tpRaf = 0;
+  }
+  tpLast = 0;
+  state.teleprompter.running = false;
+  if (reset) state.teleprompter.scroll = 0;
+}
+
+function startTeleprompter(): void {
+  if (tpRaf) cancelAnimationFrame(tpRaf);
+  tpLast = 0;
+  const step = (now: number): void => {
+    if (!state.teleprompter.running) { tpRaf = 0; return; }
+    const el = document.getElementById('tp-scroll');
+    if (!el || state.tab !== 'tools' || state.tool !== 'teleprompter' || !state.open) {
+      stopTeleprompter();
+      tpRaf = 0;
+      return;
+    }
+    if (!tpLast) tpLast = now;
+    // Clamp dt so a long frame or a minimized window never jumps the script.
+    const dt = Math.min(0.1, Math.max(0, (now - tpLast) / 1000));
+    tpLast = now;
+    const max = el.scrollHeight - el.clientHeight;
+    const next = Math.min(max, Math.max(0, state.teleprompter.scroll + state.teleprompter.speed * dt));
+    state.teleprompter.scroll = next;
+    el.scrollTop = next;
+    if (max <= 0.5 || next >= max - 0.5) {
+      // Finished: rewind so tapping Scroll again starts from the top.
+      stopTeleprompter(true);
+      tpRaf = 0;
+      renderPanelView(true);
+      return;
+    }
+    tpRaf = requestAnimationFrame(step);
+  };
+  tpRaf = requestAnimationFrame(step);
+}
+
+// ============================================================ clipboard filter
+function applyClipFilter(query: string): void {
+  const q = query.trim().toLowerCase();
+  document.querySelectorAll<HTMLElement>('.clip-list .clip[data-clip]').forEach(c => {
+    c.style.display = !q || (c.textContent || '').toLowerCase().includes(q) ? '' : 'none';
+  });
+}
+
 // ============================================================ actions
 let saveTimer: number | undefined;
 let noteTimer: number | undefined;
@@ -426,9 +615,13 @@ function beep(): void {
   } catch { /* audio blocked */ }
 }
 
-function notify(title: string, body: string, status: 'done' | 'working' | 'approval' | 'error' = 'done', agent = 'Island'): void {
-  state.notifications.unshift({ id: Date.now(), agent, title, body, status, at: Date.now() });
-  state.notifications = state.notifications.slice(0, 20);
+let noteSeq = 0;
+function notify(title: string, body: string, status: 'done' | 'working' | 'approval' | 'error' = 'done', agent = 'Island', record = true): void {
+  if (record) {
+    // Local notices use negative ids so they never collide with backend agent ids.
+    state.notifications.unshift({ id: -(++noteSeq), agent, title, body, status, at: Date.now() });
+    state.notifications = state.notifications.slice(0, 20);
+  }
   if (!state.config.quiet) {
     state.toast = {
       text: `${agent} · ${title}`,
@@ -442,9 +635,9 @@ function notify(title: string, body: string, status: 'done' | 'working' | 'appro
 }
 
 function setTool(id: string | null): void {
+  if (id !== state.tool) stopTeleprompter();
   state.tool = id;
   if (id) state.tab = 'tools';
-  state.teleprompter.running = false;
   renderPanelView(true);
 }
 
@@ -470,6 +663,7 @@ async function handleAction(action: string, arg: string | undefined, el: HTMLEle
       }
       return;
     case 'tab':
+      stopTeleprompter();
       state.tab = (arg || 'home') as AppState['tab'];
       state.tool = null;
       if (state.tab === 'music' && state.media.active && (!state.lyrics || !state.lyrics.lines.length)) {
@@ -490,7 +684,15 @@ async function handleAction(action: string, arg: string | undefined, el: HTMLEle
       return;
     case 'media-next': await doMedia('next'); return;
     case 'media-prev': await doMedia('previous'); return;
-    case 'mute': await toggleMute(); await refreshSystem(); return;
+    case 'mute':
+      await toggleMute();
+      // Show the change right away; the audio worker confirms it a beat later.
+      state.system.volume.muted = !state.system.volume.muted;
+      updateLive();
+      renderClosed(true);
+      renderPanelView(true);
+      window.setTimeout(() => { void refreshSystem(); }, 200);
+      return;
     case 'effect':
       state.config.effect = arg || 'aurora';
       persist();
@@ -515,6 +717,23 @@ async function handleAction(action: string, arg: string | undefined, el: HTMLEle
       if (key === 'autostart') void setAutostart(next);
       if (key === 'ringLight') void setRingLight(next);
       if (key === 'edgeLine' && next) state.peek = false;
+      if (key === 'showWeather') {
+        if (next) void refreshWeather();
+        else state.weather = null;
+      }
+      if (key === 'phoneLink' && !next) {
+        try { await phoneStop(); state.phone = await phoneStatus(); } catch { /* already stopped */ }
+      }
+      if (key === 'clipboard' && !next) state.clipboard = [];
+      if (key === 'shelf' && !next) state.shelf = [];
+      if (key === 'downloads' && !next) state.downloads = [];
+      if (key === 'agentNotifications' && !next) state.agents = [];
+      if ((key === 'clipboard' || key === 'shelf' || key === 'downloads' || key === 'agentNotifications') && next) {
+        void refreshLists();
+      }
+      // Close a tool detail if its feature was just switched off.
+      const featureTool: Partial<Record<keyof Config, string>> = { clipboard: 'clipboard', shelf: 'shelf', phoneLink: 'phone' };
+      if (featureTool[key] === state.tool && !next) state.tool = null;
       persist();
       syncIslandData();
       renderPanelView(true);
@@ -607,8 +826,11 @@ async function handleAction(action: string, arg: string | undefined, el: HTMLEle
     }
     case 'timer-custom-set': {
       const input = document.querySelector<HTMLInputElement>('[data-action="timer-custom"]');
-      const mins = Math.max(1, Math.min(180, Math.round(Number(input?.value) || 0)));
+      const raw = Number(input?.value ?? state.timerCustom);
+      if (!Number.isFinite(raw) || raw <= 0) return;
+      const mins = Math.max(1, Math.min(180, Math.round(raw)));
       state.timer = { total: mins * 60, remaining: mins * 60, running: false };
+      state.timerCustom = '';
       renderPanelView(true);
       updateLive();
       return;
@@ -621,10 +843,19 @@ async function handleAction(action: string, arg: string | undefined, el: HTMLEle
       state.stopwatch = { elapsed: 0, running: false };
       renderPanelView(true);
       return;
-    case 'tp-toggle':
-      state.teleprompter.running = !state.teleprompter.running;
-      renderPanelView(true);
+    case 'tp-toggle': {
+      const tp = document.getElementById('tp-scroll') as HTMLElement | null;
+      if (tp) state.teleprompter.scroll = tp.scrollTop;
+      if (!state.teleprompter.running) {
+        state.teleprompter.running = true;
+        renderPanelView(true);
+        startTeleprompter();
+      } else {
+        stopTeleprompter();
+        renderPanelView(true);
+      }
       return;
+    }
     case 'tp-mirror':
       state.teleprompter.mirror = !state.teleprompter.mirror;
       renderPanelView(true);
@@ -633,10 +864,13 @@ async function handleAction(action: string, arg: string | undefined, el: HTMLEle
       try { state.shot = await takeScreenshot(); } catch (e) { state.shot = String(e); }
       renderPanelView(true);
       return;
+    case 'dismiss-note':
+      state.notifications = state.notifications.filter(n => n.id !== Number(arg));
+      renderPanelView(true);
+      return;
     case 'agent-dismiss':
       await dismissAgent(Number(arg));
       state.agents = state.agents.filter(a => a.id !== Number(arg));
-      state.notifications = state.notifications.filter(a => a.id !== Number(arg));
       renderPanelView(true);
       return;
     case 'clear-agents':
@@ -711,6 +945,13 @@ function wire(): void {
     void handleAction(action, el.dataset.arg, el);
   });
 
+  // Scroll events do not bubble, so listen in the capture phase to remember
+  // where the teleprompter was paused or edited.
+  panelEl.addEventListener('scroll', e => {
+    const el = e.target as HTMLElement | null;
+    if (el?.id === 'tp-scroll') state.teleprompter.scroll = el.scrollTop;
+  }, true);
+
   document.addEventListener('input', e => {
     const el = e.target as HTMLInputElement | HTMLTextAreaElement;
     if (el.dataset.action === 'seek') {
@@ -718,15 +959,21 @@ function wire(): void {
       el.style.setProperty('--v', `${state.media.duration ? (v / state.media.duration) * 100 : 0}%`);
       setText('position', duration(v));
     } else if (el.dataset.action === 'volume') {
-      state.system.volume.level = Number(el.value);
-      el.style.setProperty('--v', `${el.value}%`);
-      void setVolume(Number(el.value));
-      setText('volume-text', `${el.value}%`);
+      const level = Number(el.value);
+      state.system.volume.level = level;
+      el.style.setProperty('--v', `${level}%`);
+      void setVolume(level);
+      setText('volume-text', `${level}%`);
+      setText('volume-mini', `${level}%`);
+      const volIco = state.system.volume.muted || level === 0 ? 'volume-x' : 'volume';
+      setIcon('mute-ico', volIco);
+      setIcon('top-volume', volIco, 12);
     } else if (el.dataset.action === 'tp-speed') {
       state.teleprompter.speed = Number(el.value);
       el.style.setProperty('--v', `${((Number(el.value) - 20) / 120) * 100}%`);
     } else if (el.dataset.action === 'tp-text') {
       state.teleprompter.text = (el as HTMLTextAreaElement).value;
+      setText('tp-hint', teleprompterHint(state.teleprompter.text));
     } else if (el.dataset.action === 'note-text') {
       state.notes = (el as HTMLTextAreaElement).value;
       const status = document.querySelector('[data-live="notes-status"]');
@@ -738,10 +985,10 @@ function wire(): void {
         if (st) st.textContent = 'Saved just now';
       }, 500);
     } else if (el.dataset.action === 'clip-search') {
-      const q = (el as HTMLInputElement).value.toLowerCase();
-      document.querySelectorAll<HTMLElement>('.clip[data-clip]').forEach(c => {
-        c.style.display = !q || (c.textContent || '').toLowerCase().includes(q) ? '' : 'none';
-      });
+      state.clipQuery = (el as HTMLInputElement).value;
+      applyClipFilter(state.clipQuery);
+    } else if (el.dataset.action === 'timer-custom') {
+      state.timerCustom = (el as HTMLInputElement).value;
     }
   });
 
@@ -764,10 +1011,17 @@ function wire(): void {
       } else if (state.open) collapse();
       return;
     }
+    const target = e.target as HTMLElement | null;
+    if (e.key === 'Enter' && target?.dataset.action === 'timer-custom') {
+      e.preventDefault();
+      void handleAction('timer-custom-set', undefined, target);
+      return;
+    }
     if (state.open && /^[1-6]$/.test(e.key) && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {
-      const target = TABS[Number(e.key) - 1];
-      if (target) {
-        state.tab = target.id;
+      const tab = TABS[Number(e.key) - 1];
+      if (tab) {
+        stopTeleprompter();
+        state.tab = tab.id;
         state.tool = null;
         renderPanelView(true);
       }
@@ -781,13 +1035,17 @@ function wire(): void {
   if (isTauri) {
     void import('@tauri-apps/api/webview').then(({ getCurrentWebview }) =>
       getCurrentWebview().onDragDropEvent(async ev => {
+        const zone = document.querySelector('[data-dropzone]');
+        if (!state.config.shelf) {
+          zone?.classList.remove('hot');
+          return;
+        }
         if (ev.payload.type === 'drop') {
           await addShelf(ev.payload.paths);
           await refreshLists();
           if (!state.open) openIsland();
           setTool('shelf');
         }
-        const zone = document.querySelector('[data-dropzone]');
         zone?.classList.toggle('hot', ev.payload.type === 'over');
       }),
     ).catch(() => undefined);
@@ -795,13 +1053,18 @@ function wire(): void {
 }
 
 // ============================================================ polling
+let lastTick = performance.now();
 function tick(): void {
+  const now = performance.now();
+  // Wall-clock delta: background throttling or a missed tick never slows the timer.
+  const dt = Math.max(0, (now - lastTick) / 1000);
+  lastTick = now;
   if (state.toast && Date.now() > state.toast.until) {
     state.toast = null;
     renderClosed(true);
   }
   if (state.timer.running) {
-    state.timer.remaining -= 1;
+    state.timer.remaining = Math.max(0, state.timer.remaining - dt);
     if (state.timer.remaining <= 0) {
       state.timer.running = false;
       state.timer.remaining = 0;
@@ -809,17 +1072,7 @@ function tick(): void {
       renderPanelView(true);
     }
   }
-  if (state.stopwatch.running) state.stopwatch.elapsed += 1;
-  if (state.teleprompter.running) {
-    const el = document.getElementById('tp-scroll');
-    if (el) {
-      el.scrollTop += state.teleprompter.speed / 30;
-      if (el.scrollTop + el.clientHeight >= el.scrollHeight - 2) {
-        state.teleprompter.running = false;
-        renderPanelView(true);
-      }
-    }
-  }
+  if (state.stopwatch.running) state.stopwatch.elapsed += dt;
   updateLive();
   renderClosed();
 }
@@ -866,16 +1119,21 @@ async function start(): Promise<void> {
       .catch(() => undefined);
     await onBackendEvent('hotkey', payload => {
       if (payload === 'toggle') { state.open ? collapse() : openIsland(); }
+      if (payload === 'open') openIsland();
       if (payload === 'micro') { state.micro ? leaveMicro() : enterMicro(); }
       if (payload === 'cloak') {
         state.cloaked = !state.cloaked;
         syncIslandData();
         renderPanelView(true);
+        renderClosed(true);
       }
     });
     await onBackendEvent('agent-event', payload => {
       const p = payload as { agent?: string; title?: string; body?: string; status?: 'done' | 'working' | 'approval' | 'error' };
-      notify(p.title || 'Agent update', p.body || '', p.status || 'done', p.agent || 'Agent');
+      if (!state.config.agentNotifications) return;
+      // The event also lands in the backend list, so record it once there and
+      // only toast here — recording it twice doubled tray rows and badges.
+      notify(p.title || 'Agent update', p.body || '', p.status || 'done', p.agent || 'Agent', false);
       void refreshLists();
     });
     await onBackendEvent('downloads-changed', () => void refreshLists());

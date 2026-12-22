@@ -31,7 +31,7 @@ export function renderClosed(s: AppState): string {
          </span>`
       : '',
     s.config.showClock ? `<span class="pill-stat" data-live="clock">${time}</span>` : '',
-    s.weather ? `<span class="pill-stat">${icon(weatherIcon(s.weather.code), 11)}<span>${temp}</span></span>` : '',
+    s.config.showWeather && s.weather ? `<span class="pill-stat">${icon(weatherIcon(s.weather.code), 11)}<span>${temp}</span></span>` : '',
   ].filter(Boolean).join('<span class="pill-dot"></span>');
 
   const progress = hasMedia
@@ -45,7 +45,7 @@ export function renderClosed(s: AppState): string {
          <button data-action="media-prev" aria-label="Previous">${icon('skip-back', 15)}</button>
          <button class="peek-play" data-action="media-toggle" aria-label="Play or pause">${icon(m.playing ? 'pause' : 'play', 15)}</button>
          <button data-action="media-next" aria-label="Next">${icon('skip-forward', 15)}</button>
-         <span class="peek-time">${duration(m.position)}</span>
+         <span class="peek-time" data-live="position">${duration(m.position)}</span>
        </div>`
     : '';
 

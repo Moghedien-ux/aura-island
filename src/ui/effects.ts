@@ -1,6 +1,6 @@
 // Lightweight canvas effect engine. Every effect is a pure draw function of
 // (time, size, accent), throttled to ~30fps and paused when the panel is not
-// visible, so the island stays cheap even with a premium effect selected.
+// visible, so the island stays cheap even with an expensive effect selected.
 
 export interface EffectDef {
   id: string;

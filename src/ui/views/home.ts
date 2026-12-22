@@ -1,6 +1,6 @@
 import { duration, escapeHtml } from '../../lib/util';
 import { icon } from '../icons';
-import { artStyle, dateLine, greeting, timerText, workingAgents } from '../state';
+import { artStyle, dateLine, greeting, timerText, weatherIcon, workingAgents } from '../state';
 import type { AppState } from '../state';
 
 const RING = 2 * Math.PI * 18;
@@ -38,7 +38,7 @@ export function renderHome(s: AppState): string {
     ${media}
     <div class="tiles">
       <div class="tile">
-        <div class="tile-head">Battery ${icon(b.charging ? 'battery-charging' : 'battery', 13)}</div>
+        <div class="tile-head">Battery <span data-live="battery-head-ico" data-icon-size="13">${icon(b.charging ? 'battery-charging' : 'battery', 13)}</span></div>
         <div class="row spread">
           <div>
             <div class="tile-big" data-live="battery-big">${b.present ? `${level}%` : 'AC'}</div>
@@ -54,27 +54,33 @@ export function renderHome(s: AppState): string {
           </div>
         </div>
       </div>
-      <button class="tile" data-action="weather-refresh" data-arg="weather">
-        <div class="tile-head">${s.weather ? escapeHtml(s.weather.city || 'Weather') : 'Weather'} ${icon(s.weather?.code === 0 ? 'sun' : 'cloud', 13)}</div>
-        <div class="tile-big">${temp}</div>
-        <div class="tile-sub">${s.weather ? escapeHtml(s.weather.label) : 'Add a city in settings'}</div>
-      </button>
+      ${s.config.showWeather
+        ? `<button class="tile" data-action="weather-refresh" data-arg="weather">
+             <div class="tile-head">${s.weather ? escapeHtml(s.weather.city || 'Weather') : 'Weather'} ${icon(s.weather ? weatherIcon(s.weather.code) : 'cloud', 13)}</div>
+             <div class="tile-big">${temp}</div>
+             <div class="tile-sub">${s.weather ? escapeHtml(s.weather.label) : 'Add a city in settings'}</div>
+           </button>`
+        : `<button class="tile" data-action="tab" data-arg="settings">
+             <div class="tile-head">Weather ${icon('cloud', 13)}</div>
+             <div class="tile-big">--</div>
+             <div class="tile-sub">Turned off in settings</div>
+           </button>`}
       <button class="tile tint" data-action="tool" data-arg="timer">
         <div class="tile-head">Focus ${icon('timer', 13)}</div>
         <div class="tile-big" data-live="timer-tile">${timerText(s.timer)}</div>
         <div class="tile-sub">${s.timer.running ? 'Running · tap to open' : 'Tap to start a timer'}</div>
       </button>
-      <button class="tile" data-action="tab:tray" data-arg="tray">
+      <button class="tile" data-action="tab" data-arg="${s.config.agentNotifications ? 'tray' : 'settings'}">
         <div class="tile-head">Agents ${icon('bot', 13)}</div>
-        <div class="tile-big">${agents}<span class="dim" style="font-size:11px;font-weight:500"> working</span></div>
-        <div class="tile-sub">${s.agents.length} event${s.agents.length === 1 ? '' : 's'} in the tray</div>
+        <div class="tile-big">${s.config.agentNotifications ? `${agents}<span class="dim" style="font-size:11px;font-weight:500"> working</span>` : 'Off'}</div>
+        <div class="tile-sub">${s.config.agentNotifications ? `${s.agents.length} event${s.agents.length === 1 ? '' : 's'} in the tray` : 'Agent alerts turned off'}</div>
       </button>
     </div>
     <div class="quick-row">
       <button class="quick ${s.cloaked ? 'on' : ''}" data-action="cloak">${icon('eye-off', 13)} Cloak</button>
       <button class="quick ${s.config.ringLight ? 'on' : ''}" data-action="ring">${icon('zap', 13)} Ring</button>
-      <button class="quick ${s.config.clipboard ? 'on' : ''}" data-action="tool" data-arg="clipboard">${icon('clipboard', 13)} Clips</button>
-      <button class="quick ${s.phone.running ? 'on' : ''}" data-action="tool" data-arg="phone">${icon('phone', 13)} Link</button>
+      ${s.config.clipboard ? `<button class="quick on" data-action="tool" data-arg="clipboard">${icon('clipboard', 13)} Clips</button>` : ''}
+      ${s.config.phoneLink ? `<button class="quick ${s.phone.running ? 'on' : ''}" data-action="tool" data-arg="phone">${icon('phone', 13)} Link</button>` : ''}
     </div>
     <div class="hint">RAM ${mem}% · ${duration(s.system.uptime)} uptime · <span class="kbd">Ctrl</span> + <span class="kbd">Alt</span> + <span class="kbd">N</span> to toggle</div>
   </div>`;

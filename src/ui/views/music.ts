@@ -22,7 +22,7 @@ export function renderMusic(s: AppState): string {
     <div class="seek">
       <span data-live="position">${duration(m.position)}</span>
       <input type="range" min="0" max="${Math.max(1, m.duration)}" value="${Math.round(m.position)}" data-live="seek" data-action="seek" style="--v:${pct}%" aria-label="Seek" ${m.duration > 0 ? '' : 'disabled'} />
-      <span>${m.duration > 0 ? duration(m.duration) : '--:--'}</span>
+      <span data-live="duration-total">${m.duration > 0 ? duration(m.duration) : '--:--'}</span>
     </div>
     <div class="controls">
       <button data-action="media-prev" aria-label="Previous">${icon('skip-back', 18)}</button>
@@ -35,13 +35,13 @@ export function renderMusic(s: AppState): string {
         : `<div class="lyric-row dim">${s.lyrics ? 'No lyrics for this track' : 'Lyrics appear here'}</div>`}
     </div>
     <div class="volume-row">
-      <button data-action="mute" aria-label="Mute">${icon(s.system.volume.muted || s.system.volume.level === 0 ? 'volume-x' : 'volume', 14)}</button>
+      <button data-action="mute" aria-label="Mute"><span data-live="mute-ico" data-icon-size="14">${icon(s.system.volume.muted || s.system.volume.level === 0 ? 'volume-x' : 'volume', 14)}</span></button>
       <input type="range" min="0" max="100" value="${Math.round(s.system.volume.level)}" data-live="volume" data-action="volume" style="--v:${Math.round(s.system.volume.level)}%" aria-label="Volume" />
       <span class="tiny dim" data-live="volume-text" style="width:24px;text-align:right">${Math.round(s.system.volume.level)}%</span>
     </div>
     <div class="effect-chips">
       ${EFFECTS.filter(e => e.id !== 'off').map(e => `<button class="effect-chip ${s.config.effect === e.id ? 'active' : ''}" data-action="effect" data-arg="${e.id}">
-        <span class="effect-dot" style="--h:${(e.id.length * 47) % 360}"></span>${e.label}
+        <canvas class="fx-chip" data-fx-preview="${e.id}"></canvas>${e.label}
       </button>`).join('')}
     </div>
   </div>`;
