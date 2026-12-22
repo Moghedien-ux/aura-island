@@ -68,6 +68,10 @@ function timerView(s: AppState): string {
     <div class="chip-row">
       ${[5, 10, 25, 45].map(m => `<button class="chip ${s.timer.total === m * 60 ? 'active' : ''}" data-action="timer-preset" data-arg="${m}">${m} min</button>`).join('')}
     </div>
+    <div class="row" style="gap:6px;justify-content:center">
+      <input class="search" style="max-width:88px;text-align:center" type="number" min="1" max="180" placeholder="Custom min" data-action="timer-custom" aria-label="Custom minutes" />
+      <button class="btn small" data-action="timer-custom-set">Set</button>
+    </div>
     <div class="action-row">
       <button class="btn primary" data-action="timer-toggle">${icon(s.timer.running ? 'pause' : 'play', 13)} ${s.timer.running ? 'Pause' : 'Start'}</button>
       <button class="btn" data-action="timer-reset" aria-label="Reset">${icon('refresh', 14)}</button>

@@ -5,6 +5,7 @@ import type { AppState } from './state';
 
 /** The closed / peek pill that rests at the top of the screen. */
 export function renderClosed(s: AppState): string {
+  if (s.micro) return `<div class="pill micro" title="Click to bring the island back"><span class="micro-dot"></span></div>`;
   const m = s.media;
   const hasMedia = s.config.showMedia && m.active && !!m.title;
   const battery = s.system.battery;

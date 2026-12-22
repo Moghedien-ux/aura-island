@@ -285,7 +285,7 @@ export async function notesWrite(text: string): Promise<void> {
 // ---------------------------------------------------------------- updates
 export async function checkUpdate(): Promise<UpdateInfo> {
   if (isTauri) return invoke<UpdateInfo>('check_update');
-  return { current: '1.1.0', latest: '1.1.0', url: 'https://github.com/Moghedien-ux/aura-island', available: false };
+  return { current: '1.2.0', latest: '1.2.0', url: 'https://github.com/Moghedien-ux/aura-island', available: false };
 }
 
 export async function openUrl(url: string): Promise<void> {
@@ -296,6 +296,11 @@ export async function openUrl(url: string): Promise<void> {
   } catch (e) {
     console.warn('openUrl', e);
   }
+}
+
+export async function quitApp(): Promise<void> {
+  if (isTauri) { await invoke('quit_app'); return; }
+  console.info('[demo] quit requested');
 }
 
 export async function pinClipboard(id: number): Promise<void> {

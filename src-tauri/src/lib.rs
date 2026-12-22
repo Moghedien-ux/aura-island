@@ -277,6 +277,12 @@ async fn check_update() -> Result<UpdateInfo, String> {
     }
 }
 
+// ============================================================ app control
+#[tauri::command]
+fn quit_app(app: AppHandle) {
+    app.exit(0);
+}
+
 // ============================================================ setup helpers
 fn place_at_top(win: &tauri::WebviewWindow) {
     if let Ok(Some(m)) = win.current_monitor() {
@@ -321,10 +327,16 @@ fn tray(app: &mut tauri::App) -> tauri::Result<()> {
 fn shortcuts(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let toggle = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyN);
     let cloak = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyH);
+    let micro = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyM);
     let gs = app.global_shortcut();
     gs.on_shortcut(toggle, |app, _sc, event| {
         if event.state() == ShortcutState::Pressed {
             let _ = app.emit("hotkey", "toggle");
+        }
+    })?;
+    gs.on_shortcut(micro, |app, _sc, event| {
+        if event.state() == ShortcutState::Pressed {
+            let _ = app.emit("hotkey", "micro");
         }
     })?;
     gs.on_shortcut(cloak, |app, _sc, event| {
@@ -426,7 +438,8 @@ pub fn run() {
             notes_read,
             notes_write,
             clipboard_pin,
-            check_update
+            check_update,
+            quit_app
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

@@ -34,11 +34,13 @@ A ready-made Windows installer is built to `release/` (and belongs on the GitHub
 - Sits flush at the top of the screen, always on top, click-through-free only where it is visible.
 - Resting pill shows now playing, an equalizer, battery, clock and weather, with a thin progress line for the current track.
 - Hover peeks at media controls; click morphs into the full panel with a spring animation.
+- **Micro mode**: shrink the notch to a tiny empty tab when it is in the way – from the panel's shrink button, by right-clicking the resting notch, or with `Ctrl+Alt+M`. Click the tab to bring it back.
+- **Quit for real** from the panel's power button (armed on the first click, quits on the second) instead of only closing the panel.
 - Scroll over the resting pill to change volume, double-click it to play/pause.
 - **Album colours**: the island tints itself with the dominant colour of the playing cover art (decoded natively in Rust, toggleable in Settings).
 - **Edge line** mode: rests as a thin line; hovering reveals the pill (Pro in the original).
 - **Every monitor**: one island per display (resting pill on secondary displays; Pro in the original).
-- Tray icon, global hotkeys (`Ctrl+Alt+N` toggle, `Ctrl+Alt+H` cloak), start-with-system.
+- Tray icon, global hotkeys (`Ctrl+Alt+N` toggle, `Ctrl+Alt+M` micro, `Ctrl+Alt+H` cloak), start-with-system.
 - Keyboard: `1`–`6` switch tabs, `Esc` closes, arrow-friendly focus states.
 - **Quick extras**: clipboard search and pinning, a persisted Quick Notes scratchpad, quiet mode, battery time remaining, and a built-in update checker against GitHub releases.
 
@@ -129,6 +131,11 @@ Open **Tools → Phone Link → Start**. Scan the QR with a phone on the same Wi
 No telemetry. Network is used only for weather (Open-Meteo), lyrics (LRCLIB), optional IP geolocation when no city is set, the update check (GitHub API), and the Phone Link page you start yourself.
 
 ## Changelog
+
+### 1.2.0
+- **Micro mode**: shrink the island to a tiny empty tab from the panel, the notch's right-click menu, or `Ctrl+Alt+M`; click it to restore.
+- **Quit**: the panel's power button now stops Aura Island entirely (two-step confirm), instead of only closing the panel.
+- **Custom timer**: any duration from 1 to 180 minutes in the Timer tool.
 
 ### 1.1.0
 - Fixed the island being off-centre: layout is now synchronous and never depends on throttled animation frames, and the panel always fills the window.

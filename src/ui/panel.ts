@@ -53,6 +53,8 @@ export function renderPanel(s: AppState): string {
       <div class="top-right">
         ${s.weather ? `<span class="weather-chip">${icon('sun', 10)} ${temp} <span class="dim" style="max-width:54px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(s.weather.city)}</span></span>` : ''}
         <button class="icon-btn" data-action="tab" data-arg="settings" aria-label="Settings">${icon('settings', 13)}</button>
+        <button class="icon-btn" data-action="micro" title="Shrink to a dot" aria-label="Shrink to a dot">${icon('minus', 13)}</button>
+        <button class="icon-btn ${s.quitArmed ? 'danger' : ''}" data-action="quit" title="${s.quitArmed ? 'Click again to quit' : 'Quit Aura Island'}" aria-label="Quit Aura Island">${icon('power', 13)}</button>
         <button class="icon-btn" data-action="collapse" aria-label="Close">${icon('x', 13)}</button>
       </div>
     </div>

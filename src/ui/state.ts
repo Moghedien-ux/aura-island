@@ -37,6 +37,8 @@ export interface AppState {
   toast: { text: string; icon: string; until: number } | null;
   update: UpdateInfo | null;
   notes: string;
+  micro: boolean;
+  quitArmed: boolean;
 }
 
 export function greeting(d = new Date()): string {

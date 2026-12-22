@@ -4,7 +4,7 @@ import {
   addShelf, applyAlwaysOnTop, checkUpdate, clearClipboard, copyClipboard, dismissAgent, getLyrics, getMedia,
   getSystem, getWeather, isTauri, listAgentEvents, listClipboard, listDownloads, listShelf,
   loadConfig, mediaAction, notesRead, notesWrite, onBackendEvent, openPath, openUrl, openShelf,
-  phoneStart, phoneStatus, phoneStop, pinClipboard,
+  phoneStart, phoneStatus, phoneStop, pinClipboard, quitApp,
   removeClipboard, removeShelf, resizeIsland, saveConfig, setAutostart, setRingLight, setVolume,
   takeScreenshot, toggleMute,
 } from './lib/bridge';
@@ -58,6 +58,8 @@ const state: AppState = {
   toast: null,
   update: null,
   notes: '',
+  micro: false,
+  quitArmed: false,
 };
 
 // ============================================================ rendering
@@ -72,7 +74,7 @@ function renderClosed(force = false): void {
     s.system.battery.level, s.system.battery.charging, s.system.battery.present,
     s.weather?.temperature, s.weather?.code,
     s.config.showBattery, s.config.showClock, s.config.showMedia,
-    new Date().toTimeString().slice(0, 5), s.cloaked, s.toast?.text, s.toast?.until,
+    new Date().toTimeString().slice(0, 5), s.cloaked, s.toast?.text, s.toast?.until, s.micro,
   ]);
   if (!force && key === closedKey) return;
   closedKey = key;
@@ -126,6 +128,7 @@ function syncIslandData(): void {
   islandEl.dataset.glass = state.config.glass;
   islandEl.dataset.mode = state.config.edgeLine ? 'edge' : 'notch';
   islandEl.dataset.cloak = String(state.cloaked);
+  islandEl.dataset.micro = String(state.micro);
   islandEl.style.setProperty('--accent', effectiveAccent(state));
 }
 
@@ -138,7 +141,11 @@ function applyLayout(): void {
   let w = Math.max(228, Math.min(420, measured));
   if (state.config.edgeLine && !state.open && !state.peek) w = 380;
   if (state.open) w = 404;
-  const h = state.open ? 560 : state.peek ? 76 : state.config.edgeLine ? 7 : 34;
+  let h = state.open ? 560 : state.peek ? 76 : state.config.edgeLine ? 7 : 34;
+  if (state.micro) {
+    w = 20;
+    h = 8;
+  }
   if (w === lastW && h === lastH) return;
   lastW = w;
   lastH = h;
@@ -164,6 +171,30 @@ function collapse(): void {
   panelEl.innerHTML = '';
   effectHandle?.destroy();
   effectHandle = null;
+  syncIslandData();
+  renderClosed(true);
+  applyLayout();
+}
+
+/** Shrinks the island to a tiny empty tab, out of the way until clicked. */
+function enterMicro(): void {
+  state.open = false;
+  state.peek = false;
+  state.micro = true;
+  state.tool = null;
+  state.teleprompter.running = false;
+  panelKey = '';
+  panelEl.innerHTML = '';
+  effectHandle?.destroy();
+  effectHandle = null;
+  syncIslandData();
+  renderClosed(true);
+  applyLayout();
+}
+
+function leaveMicro(): void {
+  if (!state.micro) return;
+  state.micro = false;
   syncIslandData();
   renderClosed(true);
   applyLayout();
@@ -425,6 +456,19 @@ async function doMedia(action: 'toggle' | 'next' | 'previous'): Promise<void> {
 async function handleAction(action: string, arg: string | undefined, el: HTMLElement): Promise<void> {
   switch (action) {
     case 'collapse': collapse(); return;
+    case 'micro': enterMicro(); return;
+    case 'quit':
+      if (!state.quitArmed) {
+        state.quitArmed = true;
+        renderPanelView(true);
+        window.setTimeout(() => {
+          state.quitArmed = false;
+          renderPanelView();
+        }, 2600);
+      } else {
+        await quitApp();
+      }
+      return;
     case 'tab':
       state.tab = (arg || 'home') as AppState['tab'];
       state.tool = null;
@@ -561,6 +605,14 @@ async function handleAction(action: string, arg: string | undefined, el: HTMLEle
       updateLive();
       return;
     }
+    case 'timer-custom-set': {
+      const input = document.querySelector<HTMLInputElement>('[data-action="timer-custom"]');
+      const mins = Math.max(1, Math.min(180, Math.round(Number(input?.value) || 0)));
+      state.timer = { total: mins * 60, remaining: mins * 60, running: false };
+      renderPanelView(true);
+      updateLive();
+      return;
+    }
     case 'stopwatch-toggle':
       state.stopwatch.running = !state.stopwatch.running;
       renderPanelView(true);
@@ -620,17 +672,28 @@ function wire(): void {
   });
   islandEl.addEventListener('click', e => {
     if (isSecondary) return;
+    if (state.micro) {
+      leaveMicro();
+      return;
+    }
     const t = e.target as HTMLElement;
     if (t.closest('[data-action]')) return;
     if (!state.open) openIsland();
   });
+  // Right-click the resting notch to tuck it away (or bring it back).
+  islandEl.addEventListener('contextmenu', e => {
+    if (state.open || isSecondary) return;
+    e.preventDefault();
+    if (state.micro) leaveMicro();
+    else enterMicro();
+  });
   // Double-click the resting notch to play/pause without opening it.
   islandEl.addEventListener('dblclick', () => {
-    if (!state.open) void doMedia('toggle');
+    if (!state.open && !state.micro) void doMedia('toggle');
   });
   // Scroll over the resting notch to nudge the volume.
   islandEl.addEventListener('wheel', e => {
-    if (state.open) return;
+    if (state.open || state.micro) return;
     e.preventDefault();
     const delta = e.deltaY < 0 ? 5 : -5;
     const level = Math.max(0, Math.min(100, Math.round(state.system.volume.level + delta)));
@@ -803,6 +866,7 @@ async function start(): Promise<void> {
       .catch(() => undefined);
     await onBackendEvent('hotkey', payload => {
       if (payload === 'toggle') { state.open ? collapse() : openIsland(); }
+      if (payload === 'micro') { state.micro ? leaveMicro() : enterMicro(); }
       if (payload === 'cloak') {
         state.cloaked = !state.cloaked;
         syncIslandData();

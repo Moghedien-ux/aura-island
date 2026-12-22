@@ -195,6 +195,11 @@ body.demo::after {
   background: linear-gradient(90deg, transparent, var(--accent), transparent);
   animation: indet 1.8s ease-in-out infinite;
 }
+.pill.micro { height: 8px; width: 20px; padding: 0; display: grid; place-items: center; }
+.micro-dot { width: 4px; height: 2px; border-radius: 2px; background: rgba(255, 255, 255, 0.32); }
+#island[data-micro="true"] { border-radius: 0 0 7px 7px; }
+.icon-btn.danger { color: var(--accent); background: var(--accent-soft); }
+.search::-webkit-inner-spin-button, .search::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 @keyframes indet {
   0% { transform: translateX(-110%); }
   100% { transform: translateX(330%); }
