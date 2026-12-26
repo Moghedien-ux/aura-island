@@ -167,4 +167,4 @@ No telemetry. Network is used only for weather (Open-Meteo), lyrics (LRCLIB), op
 - First release: the island, panel with six tabs, 15 effects, media, lyrics, drop shelf, phone link, agent bridge, ring light, cloak, teleprompter, stats and a Windows installer.
 
 ## License
-MIT. Not affiliated with Smart Notch or its author.
+MIT.
