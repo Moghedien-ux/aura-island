@@ -133,6 +133,10 @@ No telemetry. Network is used only for weather (Open-Meteo), lyrics (LRCLIB), op
 
 ## Changelog
 
+### 1.4.0
+- **AI Chat tool (optional)**: new Tools panel chat that can talk to OpenAI, Anthropic, Gemini, OpenRouter, or a custom OpenAI-compatible endpoint using your own API key.
+- **Per-provider API keys**: enable AI Chat in Settings, store a key per provider locally, and pick the model/endpoint to use from the notch.
+
 ### 1.3.1
 - Trimmed the About block and several hint lines down to the useful part, so the panel reads like an app rather than a pitch.
 

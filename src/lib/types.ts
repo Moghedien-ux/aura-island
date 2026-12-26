@@ -108,6 +108,14 @@ export interface PhoneStatus {
 
 export type GlassMode = 'solid' | 'glass' | 'liquid';
 
+export type AiProvider = 'openai' | 'anthropic' | 'gemini' | 'openrouter' | 'custom';
+
+export interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  at: number;
+}
+
 export interface Config {
   accent: string;
   glass: GlassMode;
@@ -125,6 +133,11 @@ export interface Config {
   downloads: boolean;
   agentNotifications: boolean;
   ringLight: boolean;
+  aiChat: boolean;
+  aiProvider: AiProvider;
+  aiModel: string;
+  aiKeys: Partial<Record<AiProvider, string>>;
+  aiCustomUrl: string;
   showWeather: boolean;
   weatherCity: string;
   showBattery: boolean;
@@ -150,6 +163,11 @@ export const DEFAULT_CONFIG: Config = {
   downloads: true,
   agentNotifications: true,
   ringLight: false,
+  aiChat: false,
+  aiProvider: 'openai',
+  aiModel: '',
+  aiKeys: {},
+  aiCustomUrl: '',
   showWeather: true,
   weatherCity: '',
   showBattery: true,

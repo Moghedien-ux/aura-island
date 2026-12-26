@@ -1,3 +1,4 @@
+mod ai;
 mod bridge;
 mod clipboard;
 mod config;
@@ -116,6 +117,15 @@ async fn get_weather(city: String) -> Result<WeatherState, String> {
 #[tauri::command]
 async fn get_lyrics(title: String, artist: String, album: String, duration: f64) -> Result<LyricsState, String> {
     match tauri::async_runtime::spawn_blocking(move || services::lyrics(&title, &artist, &album, duration)).await {
+        Ok(r) => r,
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+// ============================================================ ai chat
+#[tauri::command]
+async fn ai_chat(req: ai::AiChatRequest) -> Result<String, String> {
+    match tauri::async_runtime::spawn_blocking(move || ai::chat(req)).await {
         Ok(r) => r,
         Err(e) => Err(e.to_string()),
     }
@@ -438,6 +448,7 @@ pub fn run() {
             toggle_mute,
             get_weather,
             get_lyrics,
+            ai_chat,
             clipboard_list,
             clipboard_copy,
             clipboard_delete,

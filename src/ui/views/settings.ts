@@ -12,6 +12,55 @@ function toggle(key: string, on: boolean): string {
   return `<button class="switch" data-on="${on}" data-action="toggle" data-arg="${key}" aria-label="Toggle ${key}" aria-pressed="${on}"></button>`;
 }
 
+function aiChatSection(s: AppState): string {
+  const c = s.config;
+  const provider = c.aiProvider || 'openai';
+  const key = (c.aiKeys?.[provider] || '');
+  const model = c.aiModel || '';
+  const customUrl = c.aiCustomUrl || '';
+  const providers: { id: string; label: string }[] = [
+    { id: 'openai', label: 'OpenAI' },
+    { id: 'anthropic', label: 'Anthropic' },
+    { id: 'gemini', label: 'Gemini' },
+    { id: 'openrouter', label: 'OpenRouter' },
+    { id: 'custom', label: 'Custom' },
+  ];
+  const modelPlaceholder = provider === 'openai' ? 'gpt-4o-mini'
+    : provider === 'anthropic' ? 'claude-3-5-haiku-latest'
+    : provider === 'gemini' ? 'gemini-1.5-flash'
+    : provider === 'openrouter' ? 'openai/gpt-4o-mini'
+    : 'model-name';
+  const keyPlaceholder = provider === 'gemini' ? 'Paste your Gemini API key' : 'Paste your API key';
+  return `<div class="section-label">AI Chat</div>
+    <div class="set-group">
+      <div class="set-row" style="display:block">
+        <div class="row spread" style="margin-bottom:8px"><span class="name">Provider</span><span class="desc">Choose which AI to use</span></div>
+        <div class="chip-row" style="justify-content:flex-start">
+          ${providers.map(p => `<button class="chip ${provider === p.id ? 'active' : ''}" data-action="ai-provider" data-arg="${p.id}">${p.label}</button>`).join('')}
+        </div>
+      </div>
+      <div class="set-row">
+        <span class="ico">${icon('key', 13)}</span>
+        <span class="txt"><span class="name">API key</span><span class="desc" style="display:block">Stored locally on this device.</span></span>
+        <input type="password" value="${key.replace(/"/g, '&quot;')}" placeholder="${keyPlaceholder}" data-action="ai-key-input"
+          style="width:150px;background:rgba(255,255,255,.07);border:0;border-radius:8px;padding:5px 8px;font-size:10px;outline:none;text-align:right" />
+      </div>
+      <div class="set-row">
+        <span class="ico">${icon('sparkles', 13)}</span>
+        <span class="txt"><span class="name">Model</span><span class="desc" style="display:block">Leave empty for the default.</span></span>
+        <input value="${model.replace(/"/g, '&quot;')}" placeholder="${modelPlaceholder}" data-action="ai-model-input"
+          style="width:150px;background:rgba(255,255,255,.07);border:0;border-radius:8px;padding:5px 8px;font-size:10px;outline:none;text-align:right" />
+      </div>
+      ${provider === 'custom' ? `<div class="set-row">
+        <span class="ico">${icon('link', 13)}</span>
+        <span class="txt"><span class="name">Custom endpoint</span><span class="desc" style="display:block">OpenAI-compatible base URL.</span></span>
+        <input value="${customUrl.replace(/"/g, '&quot;')}" placeholder="https://api.example.com/v1" data-action="ai-custom-url-input"
+          style="width:150px;background:rgba(255,255,255,.07);border:0;border-radius:8px;padding:5px 8px;font-size:10px;outline:none;text-align:right" />
+      </div>` : ''}
+      <div class="hint" style="padding:0 4px 2px">Your key is saved locally in Aura's config and sent only to the provider you select.</div>
+    </div>`;
+}
+
 export function renderSettings(s: AppState): string {
   const c = s.config;
   return `<div class="view settings-view">
@@ -58,8 +107,11 @@ export function renderSettings(s: AppState): string {
       ${row('phone', 'Phone Link', 'Scan a code to send files and text over Wi-Fi.', toggle('phoneLink', c.phoneLink))}
       ${row('download', 'Download Progress', 'An arrow while files are downloading.', toggle('downloads', c.downloads))}
       ${row('bot', 'AI Agent Alerts', 'Working state, completions and approvals from local agents.', toggle('agentNotifications', c.agentNotifications))}
+      ${row('message', 'AI Chat', 'Chat with an AI from the notch using your own API key.', toggle('aiChat', c.aiChat))}
       ${row('zap', 'Ring Light', 'Warm edge glow for video calls.', toggle('ringLight', c.ringLight))}
     </div>
+
+    ${c.aiChat ? aiChatSection(s) : ''}
 
     <div class="section-label">Weather</div>
     <div class="set-group">

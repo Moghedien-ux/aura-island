@@ -75,6 +75,8 @@ const P: Record<string, string> = {
   'hand': '<path d="M7 11V6a1.5 1.5 0 0 1 3 0v5-7a1.5 1.5 0 0 1 3 0v7-6a1.5 1.5 0 0 1 3 0v6-4a1.5 1.5 0 0 1 3 0v7c0 5-3 8-8 8-3 0-5-1.5-6.5-4L4 14c-.8-1.4.6-3.1 2.1-2.3L7 13"/>',
   'maximize': '<path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/>',
   'grip': '<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
+  send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="m11.3 11.7 5.2-5.2 2.5 2.5"/><path d="m15 8 2 2"/>',
 };
 
 export type IconName = keyof typeof P | string;

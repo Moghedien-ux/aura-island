@@ -4,7 +4,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';import type {
-  AgentEvent, ClipboardItem, Config, DownloadItem, LyricsState, MediaState,
+  AgentEvent, AiProvider, ChatMessage, ClipboardItem, Config, DownloadItem, LyricsState, MediaState,
   PhoneStatus, ShelfItem, SystemState, UpdateInfo, WeatherState,
 } from './types';
 import { DEFAULT_CONFIG } from './types';
@@ -280,6 +280,23 @@ export async function notesRead(): Promise<string> {
 export async function notesWrite(text: string): Promise<void> {
   if (isTauri) { await invoke('notes_write', { text }); return; }
   localStorage.setItem('aura.notes', text);
+}
+
+// ---------------------------------------------------------------- ai chat
+export interface AiChatRequest {
+  provider: AiProvider;
+  model: string;
+  apiKey: string;
+  customUrl: string;
+  messages: Pick<ChatMessage, 'role' | 'content'>[];
+}
+
+export async function aiChat(req: AiChatRequest): Promise<string> {
+  if (isTauri) return invoke<string>('ai_chat', { req });
+  // Demo fallback: a small local echo so the UI can be previewed.
+  const last = req.messages[req.messages.length - 1]?.content || '';
+  await new Promise(r => setTimeout(r, 500));
+  return `Demo mode (no desktop backend).\n\nYou said: "${last.slice(0, 200)}"\n\nIn the desktop app this sends your message to ${req.provider}${req.model ? ` (${req.model})` : ''} using the API key you saved in Settings.`;
 }
 
 // ---------------------------------------------------------------- updates

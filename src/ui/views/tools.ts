@@ -11,6 +11,7 @@ const TOOLS = [
   { id: 'notes', name: 'Quick Notes', desc: 'Scratchpad', ico: 'file' },
   { id: 'shelf', name: 'Drop Shelf', desc: 'Park files here', ico: 'folder' },
   { id: 'phone', name: 'Phone Link', desc: 'Send over Wi-Fi', ico: 'phone' },
+  { id: 'ai', name: 'AI Chat', desc: 'Talk to your AI', ico: 'bot' },
   { id: 'cloak', name: 'Invisibility Cloak', desc: 'Privacy blur', ico: 'eye-off' },
   { id: 'ring', name: 'Ring Light', desc: 'Call edge light', ico: 'zap' },
   { id: 'screenshot', name: 'Screenshot', desc: 'Grab the screen', ico: 'camera' },
@@ -21,19 +22,23 @@ export function renderTools(s: AppState): string {
   const available = TOOLS.filter(t =>
     (t.id !== 'clipboard' || s.config.clipboard)
     && (t.id !== 'shelf' || s.config.shelf)
-    && (t.id !== 'phone' || s.config.phoneLink));
+    && (t.id !== 'phone' || s.config.phoneLink)
+    && (t.id !== 'ai' || s.config.aiChat));
   return `<div class="view tools-view stagger">
     <div class="section-label">Tools</div>
     <div class="tools-grid">
       ${available.map(t => {
-        const on = (t.id === 'cloak' && s.cloaked) || (t.id === 'ring' && s.config.ringLight) || (t.id === 'phone' && s.phone.running);
+        const on = (t.id === 'cloak' && s.cloaked)
+          || (t.id === 'ring' && s.config.ringLight)
+          || (t.id === 'phone' && s.phone.running)
+          || (t.id === 'ai' && !!(s.config.aiKeys?.[s.config.aiProvider] || '').trim());
         return `<button class="tool-card ${on ? 'on' : ''}" data-action="tool" data-arg="${t.id}">
           <span class="tool-ico">${icon(t.ico, 14)}</span>
           <span><span class="tool-name">${t.name}</span><span class="tool-desc" style="display:block">${t.desc}</span></span>
         </button>`;
       }).join('')}
     </div>
-    <div class="hint">Phone Link and lyrics are the only tools that use the network.</div>
+    <div class="hint">Phone Link, lyrics and AI Chat are the only tools that use the network.</div>
   </div>`;
 }
 
@@ -51,6 +56,7 @@ function renderToolDetail(s: AppState): string {
   else if (s.tool === 'notes') body = notesView(s);
   else if (s.tool === 'shelf') body = shelfView(s);
   else if (s.tool === 'phone') body = phoneView(s);
+  else if (s.tool === 'ai') body = aiView(s);
   else if (s.tool === 'cloak') body = cloakView(s);
   else if (s.tool === 'ring') body = ringView(s);
   else if (s.tool === 'screenshot') body = screenshotView(s);
@@ -146,6 +152,58 @@ function shelfView(s: AppState): string {
         <button class="icon-btn" style="width:22px;height:22px" data-action="shelf-open" data-arg="${f.id}" aria-label="Open">${icon('external', 11)}</button>
         <button class="icon-btn" style="width:22px;height:22px" data-action="shelf-del" data-arg="${f.id}" aria-label="Remove">${icon('x', 10)}</button>
       </div>`).join('') || `<div class="hint">The shelf is empty.</div>`}</div>`;
+}
+
+function aiProviderLabel(id: string): string {
+  switch (id) {
+    case 'openai': return 'OpenAI';
+    case 'anthropic': return 'Anthropic';
+    case 'gemini': return 'Gemini';
+    case 'openrouter': return 'OpenRouter';
+    case 'custom': return 'Custom';
+    default: return id;
+  }
+}
+
+function msgHtml(text: string): string {
+  return escapeHtml(text).replace(/\n/g, '<br>');
+}
+
+function aiView(s: AppState): string {
+  const provider = s.config.aiProvider;
+  const model = s.config.aiModel.trim() || 'default model';
+  const hasKey = !!(s.config.aiKeys?.[provider] || '').trim();
+  const msgs = s.aiMessages;
+  const log = msgs.length
+    ? msgs.map(m => `
+      <div class="ai-msg ${m.role}">
+        <div class="ai-role">${m.role === 'user' ? 'You' : aiProviderLabel(provider)}</div>
+        <div class="ai-bubble">${msgHtml(m.content)}</div>
+      </div>`).join('')
+    : `<div class="ai-empty">
+        <div class="title">Chat with an AI</div>
+        <div class="sub">${hasKey
+          ? `Ready to use ${escapeHtml(aiProviderLabel(provider))}. Ask anything.`
+          : 'Add an API key in Settings → AI Chat, then start chatting here.'}</div>
+      </div>`;
+
+  return `<div class="ai-head">
+      <span class="ai-provider-pill">${icon('bot', 11)} ${escapeHtml(aiProviderLabel(provider))} <span class="dim">· ${escapeHtml(model)}</span></span>
+      <div class="row" style="gap:4px">
+        <button class="icon-btn" style="width:22px;height:22px" data-action="tab" data-arg="settings" aria-label="AI settings" title="AI settings">${icon('settings', 11)}</button>
+        <button class="icon-btn" style="width:22px;height:22px" data-action="ai-clear" aria-label="Clear chat" title="Clear chat">${icon('trash', 11)}</button>
+      </div>
+    </div>
+    <div class="ai-log" id="ai-log">
+      ${log}
+      ${s.aiLoading ? `<div class="ai-msg assistant"><div class="ai-role">${escapeHtml(aiProviderLabel(provider))}</div><div class="ai-bubble dim">Thinking…</div></div>` : ''}
+    </div>
+    ${s.aiError ? `<div class="ai-error">${escapeHtml(s.aiError)}</div>` : ''}
+    <div class="ai-compose">
+      <textarea class="ai-input" data-action="ai-draft" rows="2" placeholder="${hasKey ? 'Ask something… (Enter to send)' : 'Set an API key in Settings first…'}">${escapeHtml(s.aiDraft)}</textarea>
+      <button class="btn primary ai-send" data-action="ai-send" ${s.aiLoading ? 'disabled' : ''} aria-label="Send">${icon('send', 13)}</button>
+    </div>
+    <div class="hint">Your key stays local. Messages go directly to the selected provider.</div>`;
 }
 
 function phoneView(s: AppState): string {

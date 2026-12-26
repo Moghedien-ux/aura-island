@@ -1,7 +1,7 @@
 import './styles/island.css';
 import './styles/views.css';
 import {
-  addShelf, applyAlwaysOnTop, checkUpdate, clearClipboard, copyClipboard, dismissAgent, getLyrics, getMedia,
+  addShelf, aiChat, applyAlwaysOnTop, checkUpdate, clearClipboard, copyClipboard, dismissAgent, getLyrics, getMedia,
   getSystem, getWeather, isTauri, listAgentEvents, listClipboard, listDownloads, listShelf,
   loadConfig, mediaAction, notesRead, notesWrite, onBackendEvent, openPath, openUrl, openShelf,
   phoneStart, phoneStatus, phoneStop, pinClipboard, quitApp,
@@ -63,6 +63,10 @@ const state: AppState = {
   quitArmed: false,
   clipQuery: '',
   timerCustom: '',
+  aiMessages: [],
+  aiDraft: '',
+  aiLoading: false,
+  aiError: '',
 };
 
 // ============================================================ rendering
@@ -108,6 +112,7 @@ function panelSignature(): string {
     s.weather?.temperature, s.weather?.code, s.weather?.label, s.weather?.city,
     s.cloaked, s.timer.total, s.stopwatch.running, s.teleprompter.running,
     s.teleprompter.mirror, s.shot, s.update?.available, s.update?.latest,
+    s.aiMessages.length, s.aiMessages[s.aiMessages.length - 1]?.content?.slice(-40), s.aiLoading, s.aiError,
   ]);
 }
 
@@ -188,6 +193,10 @@ function renderPanelView(force = false): void {
     }
   }
   if (state.tab === 'tools' && state.tool === 'clipboard') applyClipFilter(state.clipQuery);
+  if (state.tab === 'tools' && state.tool === 'ai') {
+    const log = document.getElementById('ai-log');
+    if (log) log.scrollTop = log.scrollHeight;
+  }
   // The sheet is rebuilt from scratch, so mark and scroll to the current line.
   state.lyricIndex = -1;
   syncLyricsSheet(false);
@@ -732,7 +741,7 @@ async function handleAction(action: string, arg: string | undefined, el: HTMLEle
         void refreshLists();
       }
       // Close a tool detail if its feature was just switched off.
-      const featureTool: Partial<Record<keyof Config, string>> = { clipboard: 'clipboard', shelf: 'shelf', phoneLink: 'phone' };
+      const featureTool: Partial<Record<keyof Config, string>> = { clipboard: 'clipboard', shelf: 'shelf', phoneLink: 'phone', aiChat: 'ai' };
       if (featureTool[key] === state.tool && !next) state.tool = null;
       persist();
       syncIslandData();
@@ -879,6 +888,51 @@ async function handleAction(action: string, arg: string | undefined, el: HTMLEle
       state.notifications = [];
       renderPanelView(true);
       return;
+    case 'ai-send': {
+      const text = state.aiDraft.trim();
+      if (!text || state.aiLoading) return;
+      const provider = state.config.aiProvider;
+      const key = (state.config.aiKeys?.[provider] || '').trim();
+      if (!key) {
+        state.aiError = 'Add an API key for this provider in Settings → AI Chat.';
+        renderPanelView(true);
+        return;
+      }
+      state.aiError = '';
+      state.aiDraft = '';
+      state.aiMessages.push({ role: 'user', content: text, at: Date.now() });
+      state.aiLoading = true;
+      renderPanelView(true);
+      try {
+        const reply = await aiChat({
+          provider,
+          model: state.config.aiModel,
+          apiKey: key,
+          customUrl: state.config.aiCustomUrl,
+          messages: state.aiMessages.slice(-20).map(m => ({ role: m.role, content: m.content })),
+        });
+        state.aiMessages.push({ role: 'assistant', content: reply || '(empty response)', at: Date.now() });
+      } catch (err) {
+        state.aiError = String(err);
+      } finally {
+        state.aiLoading = false;
+        renderPanelView(true);
+      }
+      return;
+    }
+    case 'ai-clear':
+      state.aiMessages = [];
+      state.aiError = '';
+      renderPanelView(true);
+      return;
+    case 'ai-provider': {
+      const p = (arg || 'openai') as Config['aiProvider'];
+      state.config.aiProvider = p;
+      state.aiError = '';
+      persist();
+      renderPanelView(true);
+      return;
+    }
     default:
       break;
   }
@@ -989,6 +1043,18 @@ function wire(): void {
       applyClipFilter(state.clipQuery);
     } else if (el.dataset.action === 'timer-custom') {
       state.timerCustom = (el as HTMLInputElement).value;
+    } else if (el.dataset.action === 'ai-draft') {
+      state.aiDraft = (el as HTMLTextAreaElement).value;
+    } else if (el.dataset.action === 'ai-key-input') {
+      const provider = state.config.aiProvider;
+      state.config.aiKeys = { ...(state.config.aiKeys || {}), [provider]: (el as HTMLInputElement).value };
+      persist();
+    } else if (el.dataset.action === 'ai-model-input') {
+      state.config.aiModel = (el as HTMLInputElement).value;
+      persist();
+    } else if (el.dataset.action === 'ai-custom-url-input') {
+      state.config.aiCustomUrl = (el as HTMLInputElement).value;
+      persist();
     }
   });
 
@@ -1015,6 +1081,11 @@ function wire(): void {
     if (e.key === 'Enter' && target?.dataset.action === 'timer-custom') {
       e.preventDefault();
       void handleAction('timer-custom-set', undefined, target);
+      return;
+    }
+    if (e.key === 'Enter' && !e.shiftKey && target?.dataset.action === 'ai-draft') {
+      e.preventDefault();
+      void handleAction('ai-send', undefined, target);
       return;
     }
     if (state.open && /^[1-6]$/.test(e.key) && !(e.target instanceof HTMLInputElement) && !(e.target instanceof HTMLTextAreaElement)) {

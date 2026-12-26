@@ -1,5 +1,5 @@
 import type {
-  AgentEvent, ClipboardItem, Config, DownloadItem, LyricsState, MediaState,
+  AgentEvent, ChatMessage, ClipboardItem, Config, DownloadItem, LyricsState, MediaState,
   PhoneStatus, ShelfItem, SystemState, UpdateInfo, WeatherState,
 } from '../lib/types';
 import { clock, gradientFor } from '../lib/util';
@@ -41,6 +41,10 @@ export interface AppState {
   quitArmed: boolean;
   clipQuery: string;
   timerCustom: string;
+  aiMessages: ChatMessage[];
+  aiDraft: string;
+  aiLoading: boolean;
+  aiError: string;
 }
 
 export function greeting(d = new Date()): string {
